@@ -280,6 +280,7 @@ export function contactPage({ site, t, lang, paths, alt }) {
   <p class="muted">${esc(c.intro)}</p>
   <form id="contact-form" class="contact-form" action="${esc(site.form.endpoint)}" method="post"
     data-endpoint="${esc(site.form.endpoint)}" data-provider="${esc(site.form.provider)}"
+    data-scanner="${esc(site.scanner && site.scanner.endpoint ? site.scanner.endpoint : '')}"
     data-error-topic="${esc(c.errorTopic)}" data-error-email="${esc(t.flow.errorEmail)}"
     data-error-consent="${esc(t.flow.errorConsent)}" data-error-network="${esc(t.flow.errorNetwork)}" data-error-wait="${esc(t.flow.errorWait)}">
     <input type="hidden" name="fi-text-form" value="contact">

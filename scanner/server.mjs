@@ -458,6 +458,16 @@ setInterval(() => {
 }, 60000).unref();
 
 const hits = new Map();
+const leadHits = new Map();
+function allowLead(ip) {
+  const now = Date.now();
+  const list = (leadHits.get(ip) || []).filter((t) => now - t < 3600000);
+  if (list.length >= 5) return false;
+  list.push(now);
+  leadHits.set(ip, list);
+  if (leadHits.size > 5000) leadHits.clear();
+  return true;
+}
 function allow(ip) {
   const now = Date.now();
   const list = (hits.get(ip) || []).filter((t) => now - t < 3600000);
@@ -490,6 +500,29 @@ const server = http.createServer(async (req, res) => {
     });
     return res.end();
   }
+  // The website also sends each form submission here directly (Forminit's webhook needs a paid plan).
+  // Only from untrick.eu, at most 5 per IP and hour, only what the work needs.
+  if (req.method === 'POST' && path === '/lead') {
+    if (!store) return send(res, 503, { error: 'off' }, origin);
+    if (!origin || !ORIGINS.includes(origin)) return send(res, 403, { error: 'origin' }, origin);
+    let raw = '';
+    for await (const chunk of req) { raw += chunk; if (raw.length > 8000) return send(res, 413, { error: 'too_large' }, origin); }
+    let b;
+    try { b = JSON.parse(raw); } catch (e) { return send(res, 400, { error: 'payload' }, origin); }
+    const email = String(b.email || '').trim().slice(0, 200);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || b.consent !== true) return send(res, 400, { error: 'fields' }, origin);
+    if (!allowLead(ip)) return send(res, 429, { error: 'rate' }, origin);
+    const kind = b.kind === 'contact' ? 'contact' : 'check';
+    const website = String(b.website || '').trim().slice(0, 300);
+    if (kind === 'check' && !normaliseUrl(website)) return send(res, 400, { error: 'url' }, origin);
+    if (store.recentLead(email, website, new Date(Date.now() - 10 * 60000).toISOString())) return send(res, 200, { ok: true }, origin);
+    store.addLead({ id: 'web-' + randomUUID(), received: new Date().toISOString(), kind, website, email,
+      language: String(b.language || '').slice(0, 5), checkout: b.checkout === true, testorder: b.testorder === true,
+      topic: String(b.topic || '').replace(/[^a-z-]/g, '').slice(0, 40), message: String(b.message || '').slice(0, 2000) });
+    console.log(`${new Date().toISOString()} lead ${kind} added (direct)`);
+    return send(res, 200, { ok: true }, origin);
+  }
+
   // Forminit webhook: website form submissions become leads in the admin page
   if (req.method === 'POST' && path === '/hook') {
     if (!store) return send(res, 503, { error: 'off' });

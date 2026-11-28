@@ -340,6 +340,7 @@ export function openStore(dir) {
       return r.changes > 0;
     },
     lead: (id) => q('SELECT * FROM leads WHERE id = ?').get(id) || null,
+    recentLead: (email, website, since) => q('SELECT id FROM leads WHERE email = ? AND website = ? AND received >= ?').get(email, website, since) || null,
     leads: (limit = 500) => q('SELECT * FROM leads ORDER BY received DESC LIMIT ?').all(limit),
     setLead(id, fields) {
       const allowed = ['status', 'results_link', 'notes', 'site_id'];
