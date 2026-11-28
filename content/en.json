@@ -34,7 +34,7 @@
     "emailPlaceholder": "name@yourshop.com",
     "match": "Matches the website",
     "mismatch": "This email doesn't match the website. We only send the results to people who own or work for the site, so we'll get in touch and ask first.",
-    "consent": "I agree that {name} checks the site and emails me the results.",
+    "consent": "I accept the terms and agree that {name} checks the site and emails me the results.",
     "privacyLink": "Privacy policy",
     "next": "Continue",
     "extrasTitle": "Shall we check all the way?",
@@ -95,7 +95,8 @@
       "chatNote": "It must say that it is an AI.",
       "odrFound": "The EU ODR platform closed on 20 July 2025. Remove the link.",
       "noBannerNeeded": "No banner needed: the site does not track visitors"
-    }
+    },
+    "termsLink": "Terms"
   },
   "pages": {
     "how": {

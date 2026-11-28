@@ -34,7 +34,7 @@
     "emailPlaceholder": "namn@dinbutik.se",
     "match": "Matchar webbplatsen",
     "mismatch": "Mejlen matchar inte webbplatsen. Vi skickar bara resultatet till den som äger eller jobbar för sajten, så vi hör av oss och frågar först.",
-    "consent": "Jag godkänner att {name} granskar sajten och mejlar resultatet till mig.",
+    "consent": "Jag godkänner villkoren och att {name} granskar sajten och mejlar resultatet till mig.",
     "privacyLink": "Integritetspolicy",
     "next": "Fortsätt",
     "extrasTitle": "Ska vi kolla hela vägen?",
@@ -95,7 +95,8 @@
       "chatNote": "Den ska tala om att den är en AI.",
       "odrFound": "EU:s ODR-plattform stängdes 20 juli 2025. Ta bort länken.",
       "noBannerNeeded": "Ingen banner behövs: sajten spårar inte besökarna"
-    }
+    },
+    "termsLink": "Villkor"
   },
   "pages": {
     "how": {
