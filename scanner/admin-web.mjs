@@ -1,0 +1,258 @@
+// Untrick admin page. Reachable only inside Anton's tailnet (tailscale serve), never through Funnel.
+// Server-rendered HTML, no JavaScript needed. Every POST carries a per-process token against
+// cross-site requests, and every request must come through Tailscale (Tailscale-User-Login header).
+import http from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { day, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, siteIdFor } from './store.mjs';
+import { monthlySummary } from './summary.mjs';
+
+const TOKEN = randomBytes(24).toString('hex');
+const h = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const sel = (name, options, value) => `<select name="${name}">${options.map((o) => `<option${o === value ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>`;
+const form = (action, inner, cls = 'inline') => `<form method="post" action="${h(action)}" class="${cls}"><input type="hidden" name="t" value="${TOKEN}">${inner}</form>`;
+const badge = (s) => `<span class="b b-${h(String(s).toLowerCase().replace(/[^a-z]+/g, '-'))}">${h(s)}</span>`;
+const ago = (iso) => (iso ? `${day(iso)}` : '');
+
+const CSS = `
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#111;background:#fafaf7}
+header{display:flex;gap:18px;align-items:center;padding:12px 20px;background:#111;color:#fff;flex-wrap:wrap}
+header a{color:#fff;text-decoration:none;font-weight:600}header .logo{font-weight:900;font-size:18px;margin-right:12px}
+main{max-width:1180px;margin:0 auto;padding:20px}h1{font-size:26px;margin:8px 0 16px}h2{font-size:18px;margin:28px 0 10px}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid #e6e4dc;text-align:left;vertical-align:top}
+th{font-weight:600;color:#555;background:#f3f2ec}.wrap{overflow-x:auto}a{color:#0b57d0}
+.b{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#eee}
+.b-new,.b-reopened,.b-high{background:#fde2df;color:#9b1c10}.b-open,.b-medium,.b-verifying,.b-scanning{background:#fff1c2;color:#7a5200}
+.b-fixed,.b-active,.b-customer,.b-results-sent,.b-ok{background:#dff3e2;color:#14642a}.b-accepted-risk,.b-low,.b-observation,.b-paused,.b-test{background:#e8eaf0;color:#333}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.card{background:#fff;border:1px solid #e6e4dc;border-radius:10px;padding:14px}
+.card b{display:block;font-size:26px}.muted{color:#666}.inline{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}
+.stack{display:flex;flex-direction:column;gap:8px;max-width:520px}.stack label{display:flex;flex-direction:column;gap:3px;font-weight:600;font-size:13px}
+input,select,textarea,button{font:inherit;padding:6px 8px;border:1px solid #bbb;border-radius:6px;background:#fff}textarea{width:100%}
+button{background:#111;color:#fff;border-color:#111;cursor:pointer}button.light{background:#fff;color:#111}
+.alert{padding:6px 0;border-bottom:1px solid #eee}.thumb{max-width:220px;border:1px solid #ddd;border-radius:6px}
+pre{white-space:pre-wrap;background:#fff;border:1px solid #ddd;padding:12px;border-radius:8px}.flash{background:#dff3e2;padding:8px 12px;border-radius:8px}`;
+
+function page(title, body, flash = '') {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${h(title)} · Untrick admin</title><style>${CSS}</style></head><body>
+<header><span class="logo">untrick admin</span><a href="/">Overview</a><a href="/leads">Leads</a><a href="/sites">Customers</a><a href="/sites/new">+ Customer</a></header>
+<main>${flash ? `<p class="flash">${h(flash)}</p>` : ''}${body}</main></body></html>`;
+}
+
+function alertsHtml(store, days = 7) {
+  const from = new Date(Date.now() - days * 86400000).toISOString();
+  const now = new Date().toISOString();
+  const out = [];
+  for (const e of store.eventsFor(null, from, now).reverse()) {
+    const site = `<a href="/sites/${h(e.site_id)}">${h(e.site_id)}</a>`;
+    const what = {
+      New: `${badge('New')} ${h(e.rule)} (${h(e.place)})`, Reopened: `${badge('Reopened')} ${h(e.rule)} (${h(e.place)}): fixed before, back now`,
+      Fixed: `${badge('Fixed')} ${h(e.rule)} (${h(e.place)})`, 'Terms changed': `Terms changed: ${h(e.place)} (${h(e.note)})`,
+      'Campaign detected': `Campaign: ${h(e.note)}`, 'Markets detected': `Markets ${h(e.note)}`, 'Scan failed': `${badge('High')} scan failed (${h(e.note)})`
+    }[e.to_status];
+    if (what) out.push(`<div class="alert">${day(e.at)} · ${site} · ${what}</div>`);
+  }
+  for (const s of store.sites()) {
+    if (s.status === 'Ended') continue;
+    if (s.failures >= 3) out.unshift(`<div class="alert">${badge('High')} <a href="/sites/${h(s.id)}">${h(s.id)}</a> scan failing ${s.failures} times in a row</div>`);
+    if (s.status === 'Active' && s.next_scan && Date.parse(s.next_scan) < Date.now() - 2 * 86400000) out.unshift(`<div class="alert">${badge('High')} <a href="/sites/${h(s.id)}">${h(s.id)}</a> overdue since ${day(s.next_scan)}: is the scanner running?</div>`);
+  }
+  return out.length ? out.slice(0, 60).join('') : '<p class="muted">Nothing in the last 7 days.</p>';
+}
+
+function leadsTable(leads) {
+  if (!leads.length) return '<p class="muted">No leads yet. They arrive here from the website form.</p>';
+  return `<div class="wrap"><table><tr><th>Received</th><th>Type</th><th>Website</th><th>Email</th><th>Extras</th><th>Due</th><th>Status</th></tr>${leads.map((l) => {
+    const late = l.due && l.status === 'New' && Date.parse(l.due) < Date.now();
+    return `<tr><td><a href="/leads/${encodeURIComponent(l.id)}">${h(l.received.slice(0, 16).replace('T', ' '))}</a></td><td>${l.kind === 'contact' ? 'Contact' + (l.topic ? ': ' + h(l.topic) : '') : 'Free check'}</td>
+<td>${h(l.website)}</td><td>${h(l.email)}</td><td>${[l.checkout ? 'checkout' : '', l.testorder ? 'test order' : '', l.language].filter(Boolean).map(h).join(', ')}</td>
+<td>${late ? badge('High') + ' ' : ''}${h(l.due ? l.due.slice(0, 16).replace('T', ' ') : '')}</td><td>${badge(l.status)}</td></tr>`;
+  }).join('')}</table></div>`;
+}
+
+function overview(store) {
+  const sites = store.sites();
+  const leads = store.leads(500);
+  const open = leads.filter((l) => ['New', 'Verifying', 'Scanning'].includes(l.status));
+  const reg = store.register(null);
+  const latest = (id) => (store.lastScans(id, 5).find((x) => x.status === 'done') || {}).score ?? '–';
+  return page('Overview', `<h1>Overview</h1>
+<div class="grid"><div class="card"><b>${open.length}</b>open leads</div><div class="card"><b>${sites.filter((s) => s.status === 'Active').length}</b>active customers</div>
+<div class="card"><b>${reg.filter((f) => OPEN.includes(f.status)).length}</b>open findings</div><div class="card"><b>${reg.filter((f) => f.status === 'Fixed').length}</b>fixed findings</div></div>
+<h2>To do: leads</h2>${leadsTable(open)}
+<h2>Alerts, last 7 days</h2>${alertsHtml(store)}
+<h2>Customers</h2>${sitesTable(store, sites, latest)}`);
+}
+
+function sitesTable(store, sites, latest) {
+  if (!sites.length) return '<p class="muted">No customers yet. <a href="/sites/new">Add one</a>, or turn a lead into a customer.</p>';
+  const now = new Date().toISOString();
+  return `<div class="wrap"><table><tr><th>Site</th><th>Company</th><th>Plan</th><th>Status</th><th>Markets</th><th>Score</th><th>Open</th><th>Last scan</th><th>Next scan</th><th>Campaign</th></tr>${sites.map((s) =>
+    `<tr><td><a href="/sites/${h(s.id)}">${h(s.id)}</a></td><td>${h(s.company)}</td><td>${h(s.plan)}</td><td>${badge(s.status)}</td><td>${h(s.markets)}</td><td>${h(latest(s.id))}</td>
+<td>${store.register(s.id).filter((f) => OPEN.includes(f.status)).length}</td><td>${ago(s.last_scan)}</td><td>${s.scan_requested ? 'within a minute' : ago(s.next_scan)}</td>
+<td>${s.campaign_until && s.campaign_until > now ? 'until ' + day(s.campaign_until) : ''}</td></tr>`).join('')}</table></div>`;
+}
+
+function leadPage(store, l) {
+  const rows = [['Received', l.received.slice(0, 16).replace('T', ' ')], ['Type', l.kind === 'contact' ? 'Contact message' : 'Free check'], ['Website', l.website], ['Email', l.email],
+    ['Language', l.language], ['Checkout permission', l.checkout ? 'Yes' : 'No'], ['Test order', l.testorder ? 'Yes' : 'No'], ['Topic', l.topic], ['Due', l.due ? l.due.slice(0, 16).replace('T', ' ') : '']];
+  const domain = (l.email.split('@')[1] || '').toLowerCase();
+  const host = (() => { try { return new URL(/^https?:/.test(l.website) ? l.website : 'https://' + l.website).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })();
+  const owner = domain && host && (domain === host || host.endsWith('.' + domain) || domain.endsWith('.' + host));
+  return page('Lead', `<h1>${h(l.website || l.email)}</h1>
+<table>${rows.filter(([, v]) => v !== '').map(([k, v]) => `<tr><th>${h(k)}</th><td>${h(v)}</td></tr>`).join('')}
+${l.kind === 'check' ? `<tr><th>Ownership</th><td>${owner ? badge('OK') + ' email domain matches the website' : badge('Medium') + ' email domain does not match: confirm before sending results'}</td></tr>` : ''}</table>
+${l.message ? `<h2>Message</h2><pre>${h(l.message)}</pre>` : ''}
+<h2>Update</h2>${form(`/leads/${encodeURIComponent(l.id)}`, `<label>Status ${sel('status', LEAD_STATUSES, l.status)}</label>
+<label>Results link <input name="results_link" value="${h(l.results_link)}" size="40"></label><label>Notes <textarea name="notes" rows="3">${h(l.notes)}</textarea></label><button>Save</button>`, 'stack')}
+${l.kind === 'check' && !l.site_id ? `<h2>Customer</h2>${form(`/leads/${encodeURIComponent(l.id)}/customer`, `<button class="light">Make this a customer</button> <span class="muted">Adds the site (status Onboarding) and runs a baseline scan.</span>`)}` : ''}
+${l.site_id ? `<p>Customer: <a href="/sites/${h(l.site_id)}">${h(l.site_id)}</a></p>` : ''}`);
+}
+
+function sitePage(store, s, dataDir) {
+  const reg = store.register(s.id);
+  const scans = store.lastScans(s.id, 12);
+  const products = store.db.prepare(`SELECT p.url, p.name, p.currency,
+      (SELECT price FROM prices x WHERE x.site_id = p.site_id AND x.url = p.url ORDER BY day DESC LIMIT 1) AS price,
+      (SELECT was FROM prices x WHERE x.site_id = p.site_id AND x.url = p.url ORDER BY day DESC LIMIT 1) AS was,
+      (SELECT MIN(price) FROM prices x WHERE x.site_id = p.site_id AND x.url = p.url AND x.day >= ?) AS low,
+      (SELECT COUNT(*) FROM prices x WHERE x.site_id = p.site_id AND x.url = p.url) AS days
+    FROM products p WHERE p.site_id = ? ORDER BY p.last_seen DESC`).all(day(new Date(Date.now() - 30 * 86400000).toISOString()), s.id);
+  const lastEvidence = scans.find((x) => x.evidence);
+  const ym = day(new Date().toISOString()).slice(0, 7);
+  const findingRow = (f) => `<tr><td>${h(f.rule)}<div class="muted">${h(RULES[f.rule] ? RULES[f.rule].title : '')}</div></td><td>${h(f.place)}</td><td>${badge(f.status)}</td><td>${badge(f.severity)}</td>
+<td>${h(f.latest)}${f.evidence ? ` <a href="/${h(f.evidence.replace(/^\/+/, ''))}${/\.(jpg|png|txt)$/.test(f.evidence) ? '' : '/'}">evidence</a>` : ''}<div class="muted">first ${day(f.first_seen)} · last ${day(f.last_seen)}${f.fixed_on ? ' · fixed ' + day(f.fixed_on) : ''}</div></td>
+<td>${form(`/sites/${h(s.id)}/finding`, `<input type="hidden" name="rule" value="${h(f.rule)}"><input type="hidden" name="place" value="${h(f.place)}">${sel('status', STATUSES, f.status)}${sel('severity', SEVERITIES, f.severity)}<input name="notes" value="${h(f.notes)}" placeholder="notes" size="14"><button class="light">Save</button>`)}</td></tr>`;
+  return page(s.id, `<h1>${h(s.company || s.id)} <span class="muted">${h(s.url)}</span></h1>
+<div class="grid"><div class="card"><b>${h((scans.find((x) => x.status === 'done') || {}).score ?? '–')}</b>latest score</div><div class="card"><b>${reg.filter((f) => OPEN.includes(f.status)).length}</b>open findings</div>
+<div class="card"><b>${h(s.markets)}</b>markets${s.markets_source === 'manual' ? ' (set by hand)' : ' (detected)'}</div><div class="card"><b>${ago(s.next_scan) || '–'}</b>next scan</div></div>
+<h2>Settings</h2>${form(`/sites/${h(s.id)}`, `<label>Company <input name="company" value="${h(s.company)}"></label><label>Plan ${sel('plan', ['Monitoring', 'Enterprise'], s.plan)}</label>
+<label>Status ${sel('status', SITE_STATUSES, s.status)}</label><label>Scan every (days) <input name="every" type="number" min="1" max="31" value="${h(s.every_days)}"></label>
+<label>Markets <input name="markets" value="${h(s.markets_source === 'manual' ? s.markets : 'auto')}" placeholder="auto or SE,NO"></label><label>Notes <textarea name="notes" rows="2">${h(s.notes)}</textarea></label><button>Save</button>`, 'stack')}
+<p>${form(`/sites/${h(s.id)}/scan`, `<button class="light">Scan now</button> <span class="muted">Runs within a minute, also outside the night window.</span>`)}</p>
+<h2>Findings</h2>${reg.length ? `<div class="wrap"><table><tr><th>Rule</th><th>Where</th><th>Status</th><th>Severity</th><th>What we saw</th><th>Change</th></tr>${reg.map(findingRow).join('')}</table></div>` : '<p class="muted">No findings yet.</p>'}
+<h2>Record a manual result</h2>${form(`/sites/${h(s.id)}/record`, `<label>Rule <input name="rule" placeholder="UT-04" size="7" required></label><label>Where <input name="place" placeholder="Checkout" required></label>
+<label>Result ${sel('result', ['fail', 'observation', 'pass', 'unknown'], 'fail')}</label><label>Severity ${sel('severity', SEVERITIES, 'Medium')}</label><label>What we saw <input name="saw" size="40"></label><label>Evidence <input name="evidence" placeholder="path or link"></label><button>Record</button>`)}
+<h2>Monthly summary</h2><form method="get" action="/sites/${h(s.id)}/summary" class="inline"><input name="month" value="${ym}" size="8"> ${sel('lang', ['sv', 'en'], 'sv')} <button class="light">Show</button></form>
+<h2>Scans</h2>${lastEvidence ? `<p><a href="/${h(lastEvidence.evidence)}/first-screen.png"><img class="thumb" src="/${h(lastEvidence.evidence)}/first-screen.png" alt="First screen at the latest scan"></a></p>` : ''}
+<div class="wrap"><table><tr><th>Started</th><th>Status</th><th>Score</th><th>Evidence</th></tr>${scans.map((x) => `<tr><td>${h(x.started.slice(0, 16).replace('T', ' '))}</td><td>${badge(x.status)} ${h(x.reason || '')}</td><td>${h(x.score ?? '')}</td><td>${x.evidence ? `<a href="/${h(x.evidence)}/">files</a>` : ''}</td></tr>`).join('')}</table></div>
+<h2>Price history</h2>${products.length ? `<div class="wrap"><table><tr><th>Product</th><th>Price now</th><th>Shown as was</th><th>Lowest, 30 days</th><th>Days recorded</th></tr>${products.map((p) =>
+  `<tr><td><a href="${h(p.url)}" rel="noreferrer" target="_blank">${h(p.name || new URL(p.url).pathname)}</a></td><td>${h(p.price ?? '')} ${h(p.currency)}</td><td>${h(p.was ?? '')}</td><td>${h(p.low ?? '')}</td><td>${h(p.days)}</td></tr>`).join('')}</table></div><p class="muted">The 30-day check starts when a product has 20 days of our own prices.</p>` : '<p class="muted">No product pages yet. They are picked up at the next scan.</p>'}
+<h2>Terms pages</h2>${store.pagesFor(s.id).map((p) => `<div class="alert">${h(p.kind)}: <a href="${h(p.url)}" rel="noreferrer" target="_blank">${h(p.url)}</a> <span class="muted">first ${day(p.first_seen)} · last changed ${p.changed_at ? day(p.changed_at) : 'never'}</span></div>`).join('') || '<p class="muted">None yet.</p>'}`);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > 40000) { reject(new Error('too large')); req.destroy(); } });
+    req.on('end', () => resolve(Object.fromEntries(new URLSearchParams(raw))));
+    req.on('error', reject);
+  });
+}
+
+const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8' };
+
+export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
+  const evidenceRoot = path.resolve(dataDir, 'evidence');
+  const server = http.createServer(async (req, res) => {
+    const send = (status, body, type = 'text/html; charset=utf-8') => {
+      res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'" });
+      res.end(body);
+    };
+    const redirect = (to) => { res.writeHead(303, { Location: to }); res.end(); };
+    // Only requests that came through tailscale serve carry the user's tailnet login.
+    const login = req.headers['tailscale-user-login'];
+    if (!login || (logins.length && !logins.includes(login))) return send(403, 'Untrick admin is only available inside the tailnet.', 'text/plain');
+    const url = new URL(req.url, 'http://admin');
+    const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    try {
+      if (req.method === 'POST') {
+        const f = await readBody(req);
+        if (f.t !== TOKEN) return send(403, 'This form has expired. Go back and reload the page.', 'text/plain');
+        if (parts[0] === 'leads' && parts[1] && parts.length === 2) {
+          store.setLead(parts[1], { status: f.status, results_link: f.results_link || '', notes: f.notes || '' });
+          return redirect(`/leads/${encodeURIComponent(parts[1])}`);
+        }
+        if (parts[0] === 'leads' && parts[2] === 'customer') {
+          const l = store.lead(parts[1]);
+          if (!l || !l.website) return send(404, 'No such lead');
+          const u = /^https?:/.test(l.website) ? l.website : 'https://' + l.website;
+          const id = siteIdFor(new URL(u).hostname);
+          if (!store.site(id)) store.addSite({ id, url: u });
+          store.setLead(l.id, { status: 'Customer', site_id: id });
+          return redirect(`/sites/${encodeURIComponent(id)}`);
+        }
+        if (parts[0] === 'sites' && parts.length === 1) {
+          let u = String(f.url || '').trim();
+          if (!u) return send(400, 'Website missing', 'text/plain');
+          if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+          const id = siteIdFor(new URL(u).hostname);
+          if (store.site(id)) return redirect(`/sites/${encodeURIComponent(id)}`);
+          store.addSite({ id, url: u, company: f.company || '', plan: f.plan || 'Monitoring', status: f.status || 'Onboarding', everyDays: Number(f.every || 7) });
+          return redirect(`/sites/${encodeURIComponent(id)}`);
+        }
+        const s = parts[0] === 'sites' ? store.site(parts[1]) : null;
+        if (s && parts.length === 2) {
+          for (const k of ['company', 'plan', 'status', 'every', 'notes', 'markets']) if (f[k] !== undefined) store.setSite(s.id, k, f[k]);
+          return redirect(`/sites/${encodeURIComponent(s.id)}`);
+        }
+        if (s && parts[2] === 'scan') { store.requestScan(s.id); return redirect(`/sites/${encodeURIComponent(s.id)}`); }
+        if (s && parts[2] === 'finding') {
+          const cur = store.register(s.id).find((x) => x.rule === f.rule && x.place === f.place);
+          if (cur && f.status !== cur.status) store.setFinding({ siteId: s.id, rule: f.rule, place: f.place, field: 'status', value: f.status });
+          if (cur && f.severity !== cur.severity) store.setFinding({ siteId: s.id, rule: f.rule, place: f.place, field: 'severity', value: f.severity });
+          if (cur && (f.notes || '') !== cur.notes) store.setFinding({ siteId: s.id, rule: f.rule, place: f.place, field: 'notes', value: f.notes || '' });
+          return redirect(`/sites/${encodeURIComponent(s.id)}`);
+        }
+        if (s && parts[2] === 'record') {
+          store.recordManual({ siteId: s.id, rule: String(f.rule || '').toUpperCase().trim(), place: String(f.place || '').trim(), result: f.result,
+            severity: f.result === 'observation' ? 'Observation' : f.severity, latest: f.saw || '', evidence: f.evidence || null });
+          return redirect(`/sites/${encodeURIComponent(s.id)}`);
+        }
+        return send(404, page('Not found', '<h1>Not found</h1>'));
+      }
+
+      if (parts.length === 0) return send(200, overview(store));
+      if (parts[0] === 'leads' && parts.length === 1) return send(200, page('Leads', `<h1>Leads</h1>${leadsTable(store.leads(1000))}`));
+      if (parts[0] === 'leads' && parts.length === 2) {
+        const l = store.lead(parts[1]);
+        return l ? send(200, leadPage(store, l)) : send(404, page('Not found', '<h1>No such lead</h1>'));
+      }
+      if (parts[0] === 'sites' && parts.length === 1) {
+        const latest = (id) => (store.lastScans(id, 5).find((x) => x.status === 'done') || {}).score ?? '–';
+        return send(200, page('Customers', `<h1>Customers</h1>${sitesTable(store, store.sites(), latest)}`));
+      }
+      if (parts[0] === 'sites' && parts[1] === 'new') {
+        return send(200, page('New customer', `<h1>New customer</h1>${form('/sites', `<label>Website <input name="url" placeholder="dinbutik.se" required></label><label>Company <input name="company"></label>
+<label>Plan ${sel('plan', ['Monitoring', 'Enterprise'], 'Monitoring')}</label><label>Status ${sel('status', ['Onboarding', 'Active'], 'Onboarding')}</label>
+<label>Scan every (days) <input name="every" type="number" min="1" max="31" value="7"></label><button>Add and run a baseline scan</button>`, 'stack')}<p class="muted">Markets are detected at the first scan. Weekly scans start when the status is Active.</p>`));
+      }
+      const s = parts[0] === 'sites' ? store.site(parts[1]) : null;
+      if (s && parts.length === 2) return send(200, sitePage(store, s, dataDir));
+      if (s && parts[2] === 'summary') {
+        const r = monthlySummary(store, s, url.searchParams.get('month') || day(new Date().toISOString()).slice(0, 7), url.searchParams.get('lang') === 'en' ? 'en' : 'sv');
+        return send(200, page('Summary', `<h1>Monthly summary</h1><p><a href="/sites/${h(s.id)}">← ${h(s.id)}</a></p>${r.note ? `<p class="muted">${h(r.note)}</p>` : ''}<textarea rows="30" readonly>${h(r.markdown)}</textarea>`));
+      }
+      if (parts[0] === 'evidence') {
+        const file = path.resolve(dataDir, ...parts);
+        if (!file.startsWith(evidenceRoot + path.sep)) return send(403, 'No');
+        const st = statSync(file, { throwIfNoEntry: false });
+        if (st && st.isDirectory()) {
+          const { readdirSync } = await import('node:fs');
+          const rel = '/' + parts.join('/');
+          return send(200, page('Evidence', `<h1>Evidence</h1><p class="muted">${h(rel)}</p>${readdirSync(file).sort().map((n) =>
+            `<div class="alert"><a href="${h(rel + '/' + n)}">${h(n)}</a></div>`).join('')}${readdirSync(file).filter((n) => /\.(png|jpg)$/.test(n)).map((n) => `<p><img class="thumb" src="${h(rel + '/' + n)}" alt="${h(n)}"></p>`).join('')}`));
+        }
+        if (!st || !TYPES[path.extname(file)]) return send(404, 'Not found', 'text/plain');
+        return send(200, readFileSync(file), TYPES[path.extname(file)]);
+      }
+      return send(404, page('Not found', '<h1>Not found</h1>'));
+    } catch (e) {
+      return send(400, page('Error', `<h1>Something went wrong</h1><p>${h(e.message)}</p><p><a href="/">Back to the overview</a></p>`));
+    }
+  });
+  server.listen(port, '0.0.0.0', () => console.log(`untrick admin listening on ${port}`));
+  return server;
+}
