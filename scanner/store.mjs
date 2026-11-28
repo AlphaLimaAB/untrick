@@ -104,7 +104,7 @@ export function openStore(dir) {
     CREATE INDEX IF NOT EXISTS scans_site ON scans(site_id, started);
     CREATE INDEX IF NOT EXISTS events_site ON events(site_id, at);
   `);
-  for (const col of ['campaign_until TEXT', 'last_prices TEXT', "markets TEXT NOT NULL DEFAULT 'SE'"]) {
+  for (const col of ['campaign_until TEXT', 'last_prices TEXT', "markets TEXT NOT NULL DEFAULT 'SE'", "markets_source TEXT NOT NULL DEFAULT 'auto'"]) {
     try { db.exec(`ALTER TABLE sites ADD COLUMN ${col}`); } catch (e) { /* already there */ }
   }
   const q = (sql) => db.prepare(sql);
@@ -160,6 +160,8 @@ export function openStore(dir) {
       if (!allowed[field]) throw new Error(`unknown field ${field}`);
       if (field === 'status' && !SITE_STATUSES.includes(value)) throw new Error(`status must be one of ${SITE_STATUSES.join(', ')}`);
       q(`UPDATE sites SET ${allowed[field]} = ? WHERE id = ?`).run(field === 'every' ? Number(value) : field === 'markets' ? value.toUpperCase().replace(/[^A-Z,]/g, '') : value, id);
+      // Markets set by hand are kept; 'auto' hands them back to detection.
+      if (field === 'markets') q('UPDATE sites SET markets_source = ? WHERE id = ?').run(value.toLowerCase() === 'auto' ? 'auto' : 'manual', id);
       return site(id);
     },
 
@@ -258,6 +260,13 @@ export function openStore(dir) {
         const c = { rule: 'UT-22', result: odr ? 'check' : 'ok', detail: { link: 'ODR', where: odr ? `the ${odr.kind} page` : '' } };
         applyFn({ siteId, rule: 'UT-22', place: 'Terms pages', outcome: odr ? 'fail' : 'pass', severity: RULES['UT-22'].check,
           latest: odr ? describe(c) : 'No ODR link in the terms pages.', evidence, source: 'Scheduled scan', scanId, at });
+      }
+
+      // Markets: detected from the site unless Anton has set them by hand
+      if (deep.markets && deep.markets.length && s.markets_source !== 'manual' && deep.markets.join(',') !== s.markets) {
+        q('UPDATE sites SET markets = ? WHERE id = ?').run(deep.markets.join(','), siteId);
+        q('INSERT INTO events (site_id, at, to_status, scan_id, source, note) VALUES (?,?,?,?,?,?)')
+          .run(siteId, at, 'Markets detected', scanId, 'Scheduled scan', `${s.markets} -> ${deep.markets.join(',')}`);
       }
 
       // Campaign: log the start once, so it shows in alerts

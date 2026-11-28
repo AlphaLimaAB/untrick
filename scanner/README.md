@@ -45,6 +45,8 @@ When `/srv/untrick-scanner/data` is mounted at `/data`, the scanner also keeps c
 - **Terms change log.** Terms pages are kept as dated text; a change shows in `alerts` and `summary`.
 - **Campaign mode.** Campaign words or many reduced prices on the front page mean daily scans for
   7 days; Singles Day, Black Week and Christmas to New Year are always daily.
+- **Markets.** Detected at each scan from language versions (hreflang), country links, the domain and
+  product currencies, unless set by hand. Used by the monthly enforcement watch.
 - **No HTTP endpoints.** It is managed on the Pi with `docker exec`, so nothing new is exposed.
 
 ```bash
@@ -56,7 +58,7 @@ ut finding dinbutik-se UT-14 "Front page" status "Accepted risk"
 ut alerts 7                                     # new, reopened, fixed, terms changed, campaigns, failing
 ut prices dinbutik-se                           # our price history
 ut pages dinbutik-se                            # terms pages we keep copies of
-ut set dinbutik-se markets SE,NO                # markets for the monthly enforcement watch
+ut set dinbutik-se markets SE,NO                # override detected markets ("auto" to detect again)
 ut summary dinbutik-se 2026-12                  # Markdown for the monthly report
 ut register dinbutik-se --tsv                   # paste into the tracker's Register sheet
 ```

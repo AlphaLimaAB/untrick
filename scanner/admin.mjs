@@ -25,8 +25,10 @@ const HELP = `Untrick customer mode
   pages <site>                          Terms pages we keep snapshots of, and when they last changed
   backup                                Consistent copy of the database to data/backup/ (keeps 30)
 
-Sites can be set to several markets (used by the monthly enforcement watch):
+Markets (for the monthly enforcement watch) are detected from the site at each scan.
+Set them by hand to override, or back to detection:
   set <site> markets SE,NO,DK,FI
+  set <site> markets auto
 `;
 
 const DATA = dataDir();
@@ -70,7 +72,7 @@ switch (cmd) {
   case 'sites': {
     const rows = store.sites();
     if (flags.tsv) {
-      console.log(tsv(rows.map((s) => [s.id, s.url, s.company, s.plan, s.status, day(s.created), s.every_days, day(s.last_scan), '', latestScore(s.id)])));
+      console.log(tsv(rows.map((s) => [s.id, s.url, s.company, s.plan, s.status, day(s.created), s.every_days, day(s.last_scan), '', latestScore(s.id), '', '', '', s.notes, s.markets])));
     } else {
       console.log(table([['Site', 'URL', 'Company', 'Plan', 'Status', 'Every', 'Last scan', 'Next scan', 'Score', 'Open', 'Markets', 'Campaign'],
         ...rows.map((s) => [s.id, s.url, s.company, s.plan, s.status, s.every_days, day(s.last_scan), s.scan_requested ? 'within a minute' : day(s.next_scan),
@@ -150,6 +152,7 @@ switch (cmd) {
       if (e.to_status === 'Reopened') lines.push(`${day(e.at)}  ${e.site_id}  REOPENED ${e.rule} (${e.place}): it was fixed, now it is back`);
       if (e.to_status === 'Fixed') lines.push(`${day(e.at)}  ${e.site_id}  fixed ${e.rule} (${e.place})`);
       if (e.to_status === 'Terms changed') lines.push(`${day(e.at)}  ${e.site_id}  TERMS CHANGED ${e.place} (${e.note})`);
+      if (e.to_status === 'Markets detected') lines.push(`${day(e.at)}  ${e.site_id}  MARKETS ${e.note} (copy to the tracker's Markets column)`);
       if (e.to_status === 'Campaign detected') lines.push(`${day(e.at)}  ${e.site_id}  CAMPAIGN: ${e.note}`);
     }
     for (const s of store.sites()) {

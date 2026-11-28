@@ -131,8 +131,46 @@ export async function deepScan(context, finalUrl, facts, evidenceDir, dataDir) {
   // Campaign signals on the front page
   const words = (facts.text.match(new RegExp(CAMPAIGN_WORDS.source, 'gi')) || []).map((w) => w.toLowerCase());
   const strong = words.some((w) => !/^(sale|rea|kampanj|udsalg|alennus|tarjous)$/.test(w.trim()));
+  out.markets = detectMarkets(facts, finalUrl, out.products);
   out.campaign = { active: strong || facts.struck >= 8 || (words.length >= 3 && facts.struck >= 3), words: [...new Set(words)].slice(0, 5), struck: facts.struck };
   return out;
+}
+
+// Markets the shop sells in, read from the site itself: language versions (hreflang), country
+// links in a country picker (.no domains, /fi/ paths), the shop's own domain and product currencies.
+const LANG_COUNTRY = { sv: 'SE', nb: 'NO', nn: 'NO', no: 'NO', da: 'DK', fi: 'FI', is: 'IS', de: 'DE', nl: 'NL', fr: 'FR', es: 'ES', it: 'IT', pl: 'PL', et: 'EE', lv: 'LV', lt: 'LT' };
+const COUNTRIES = new Set(['SE', 'NO', 'DK', 'FI', 'IS', 'DE', 'AT', 'CH', 'NL', 'BE', 'LU', 'FR', 'ES', 'PT', 'IT', 'IE', 'PL', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RO', 'BG', 'GR', 'CY', 'MT', 'EE', 'LV', 'LT', 'GB']);
+const TLD = { se: 'SE', no: 'NO', dk: 'DK', fi: 'FI', is: 'IS', de: 'DE', at: 'AT', nl: 'NL', be: 'BE', fr: 'FR', es: 'ES', it: 'IT', pl: 'PL', ee: 'EE', lv: 'LV', lt: 'LT', ie: 'IE', uk: 'GB' };
+const CURRENCY = { SEK: 'SE', NOK: 'NO', DKK: 'DK', ISK: 'IS', PLN: 'PL', GBP: 'GB' };
+
+export function detectMarkets(facts, finalUrl, products = []) {
+  const found = new Set();
+  const own = finalUrl.hostname.split('.').pop();
+  if (TLD[own]) found.add(TLD[own]);
+  for (const h of facts.hreflangs || []) {
+    const m = String(h.lang).toLowerCase().match(/^([a-z]{2})(?:-([a-z]{2}))?$/);
+    if (!m) continue; // x-default and the like
+    const c = m[2] ? m[2].toUpperCase() : LANG_COUNTRY[m[1]];
+    if (c && COUNTRIES.has(c)) found.add(c);
+  }
+  // A path such as /se or /sv-se on the shop's own domain counts for its own country
+  const p = finalUrl.pathname.toLowerCase().match(/^\/([a-z]{2})(?:-([a-z]{2}))?(\/|$)/);
+  if (p) { const c = p[2] ? p[2].toUpperCase() : (TLD[p[1]] || LANG_COUNTRY[p[1]]); if (c && COUNTRIES.has(c)) found.add(c); }
+  // Country links that share the brand name (elgiganten.dk next to elgiganten.se) or the same domain (/no/)
+  const brand = finalUrl.hostname.replace(/^www\./, '').split('.').slice(-2, -1)[0];
+  for (const a of facts.anchors || []) {
+    let u;
+    try { u = new URL(a.href); } catch (e) { continue; }
+    const parts = u.hostname.replace(/^www\./, '').split('.');
+    if (parts.slice(-2, -1)[0] === brand && TLD[parts[parts.length - 1]]) found.add(TLD[parts[parts.length - 1]]);
+    if (u.hostname === finalUrl.hostname) {
+      const m = u.pathname.toLowerCase().match(/^\/([a-z]{2})(?:-([a-z]{2}))?\/?$/); // only bare country roots such as /no or /fi-fi
+      if (m) { const c = m[2] ? m[2].toUpperCase() : TLD[m[1]]; if (c && COUNTRIES.has(c)) found.add(c); }
+    }
+  }
+  for (const pr of products) if (CURRENCY[pr.currency]) found.add(CURRENCY[pr.currency]);
+  const order = ['SE', 'NO', 'DK', 'FI', 'IS'];
+  return [...found].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
 }
 
 // Daily price round: visit the tracked product pages of one site and read today's price.

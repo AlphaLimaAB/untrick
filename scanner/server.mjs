@@ -136,6 +136,7 @@ function pageFacts() {
     links: anchors.map(label).filter(Boolean),
     anchors: anchors.map((a) => ({ href: a.href || '', text: label(a) })).filter((a) => /^https?:/.test(a.href)),
     struck: all('del, s, strike').filter((e) => /\d/.test(e.textContent || '')).length,
+    hreflangs: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => ({ lang: l.hreflang || '', href: l.href || '' })).slice(0, 200),
     text: text.slice(0, 400000)
   };
 }
@@ -174,7 +175,7 @@ function trackingCheck(requests, cookies) {
 
 async function runChecks(page, net = { requests: [], cookies: [] }) {
   const frames = page.frames();
-  const facts = { buttons: [], links: [], anchors: [], struck: 0, text: '' };
+  const facts = { buttons: [], links: [], anchors: [], struck: 0, hreflangs: [], text: '' };
   for (const f of frames) {
     try {
       const r = await f.evaluate(pageFacts);
@@ -182,6 +183,7 @@ async function runChecks(page, net = { requests: [], cookies: [] }) {
       facts.links.push(...r.links);
       facts.anchors.push(...r.anchors);
       facts.struck += r.struck;
+      if (f === page.mainFrame()) facts.hreflangs = r.hreflangs;
       facts.text += '\n' + r.text;
     } catch (e) { /* cross-origin frame gone or blocked */ }
   }
