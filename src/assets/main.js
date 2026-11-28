@@ -25,6 +25,15 @@
     }
   }
 
+  // Send a copy of a form submission to our own server, where requests are handled (see the privacy policy).
+  // Fire and forget: the visitor's confirmation does not wait for it.
+  function copyToServer(scannerUrl, lead) {
+    if (!scannerUrl) return;
+    try {
+      fetch(scannerUrl + '/lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lead), keepalive: true }).catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
   // ---- Contact form (contact page). Posts to the same Forminit form, marked fi-text-form=contact ----
   const contactForm = document.getElementById('contact-form');
   if (contactForm) {
@@ -67,6 +76,8 @@
             return fail(response.status === 429 ? cd.errorWait : cd.errorNetwork);
           }
         }
+        copyToServer(cd.scanner, { kind: 'contact', email: email.value.trim(), website: (document.getElementById('c-site').value || '').trim(),
+          topic: chosen.value, message: document.getElementById('c-message').value || '', language: document.documentElement.lang, consent: true });
         track('contact-' + chosen.value);
         contactForm.hidden = true;
         done.hidden = false;
@@ -296,6 +307,8 @@
       }
       const testLine = thanks.querySelector('[data-if-testorder]');
       if (testLine) testLine.hidden = !document.getElementById('testorder').checked;
+      copyToServer(scanner, { kind: 'check', website: normaliseUrl(urlInput.value), email: emailInput.value.trim(), language: document.documentElement.lang,
+        checkout: document.getElementById('checkout').checked, testorder: document.getElementById('testorder').checked, consent: true });
       track('flow-done');
       form.hidden = true;
       thanks.hidden = false;

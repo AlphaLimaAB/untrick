@@ -15,10 +15,10 @@ if [ ! -f "$ENV" ]; then
   install -m 600 /dev/null "$ENV"
 fi
 if ! grep -q '^FORMINIT_SECRET=whsec_' "$ENV"; then
-  printf 'Forminit webhook signing secret (starts with whsec_, Enter to skip): '
+  printf 'Forminit webhook secret, only if you have Forminit Pro (whsec_..., otherwise press Enter): '
   stty -echo 2>/dev/null; read -r SECRET; stty echo 2>/dev/null; echo
   case "$SECRET" in whsec_*) grep -v '^FORMINIT_SECRET=' "$ENV" > "$ENV.tmp" || true; echo "FORMINIT_SECRET=$SECRET" >> "$ENV.tmp"; install -m 600 "$ENV.tmp" "$ENV"; rm -f "$ENV.tmp";;
-    '') echo "Skipped: leads from the website stay off until the secret is set (run install.sh again).";;
+    '') echo "Skipped. Leads still arrive directly from the website.";;
     *) echo "That does not look like a Forminit secret (whsec_...). Skipped.";;
   esac
 fi

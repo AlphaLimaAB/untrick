@@ -75,9 +75,10 @@ LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud 
   findings (change status, severity and notes), manual results, scans with evidence, price history, terms pages
   and the monthly summary. Every form carries a token, and every request must carry Tailscale's login header.
   `ADMIN_LOGINS` in `/etc/untrick-scanner.env` can limit it to named tailnet logins.
-- **Leads.** Forminit sends each website form submission to `https://betting-pi.tail689e03.ts.net/scan/hook`
-  (Workflow → Send webhook). The Pi checks the signature (`FORMINIT_SECRET` in `/etc/untrick-scanner.env`)
-  and stores only what the work needs: website, email, language, checkout permission, test order, topic and
+- **Leads.** After a successful Forminit submission, the website also posts a copy to `/scan/lead`
+  (only from untrick.eu, 5 per IP and hour, duplicates within 10 minutes ignored). With Forminit Pro, the
+  signed webhook `/scan/hook` can be used instead (`FORMINIT_SECRET` in `/etc/untrick-scanner.env`).
+  Either way only what the work needs is stored: website, email, language, checkout permission, test order, topic and
   message. IP address, browser and location are dropped. Email and message are removed after 12 months.
 
 ## Deploy or update (on the Pi)
