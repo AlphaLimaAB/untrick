@@ -9,8 +9,22 @@ OWNER_GROUP=$(id -gn "${SUDO_USER:-anton}")
 install -d -o 1001 -g "$OWNER_GROUP" -m 2775 /srv/untrick-scanner /srv/untrick-scanner/data
 chown 1001:"$OWNER_GROUP" /srv/untrick-scanner/data && chmod 2775 /srv/untrick-scanner/data
 
+# Secrets for the container (Forminit webhook secret, optional admin logins). Never in git.
+ENV=/etc/untrick-scanner.env
+if [ ! -f "$ENV" ]; then
+  install -m 600 /dev/null "$ENV"
+fi
+if ! grep -q '^FORMINIT_SECRET=whsec_' "$ENV"; then
+  printf 'Forminit webhook signing secret (starts with whsec_, Enter to skip): '
+  stty -echo 2>/dev/null; read -r SECRET; stty echo 2>/dev/null; echo
+  case "$SECRET" in whsec_*) grep -v '^FORMINIT_SECRET=' "$ENV" > "$ENV.tmp" || true; echo "FORMINIT_SECRET=$SECRET" >> "$ENV.tmp"; install -m 600 "$ENV.tmp" "$ENV"; rm -f "$ENV.tmp";;
+    '') echo "Skipped: leads from the website stay off until the secret is set (run install.sh again).";;
+    *) echo "That does not look like a Forminit secret (whsec_...). Skipped.";;
+  esac
+fi
+
 mkdir -p /opt/untrick-scanner
-cp Dockerfile package.json package-lock.json server.mjs store.mjs admin.mjs deep.mjs README.md /opt/untrick-scanner/
+cp Dockerfile package.json package-lock.json server.mjs store.mjs admin.mjs deep.mjs hook.mjs admin-web.mjs summary.mjs README.md /opt/untrick-scanner/
 install -m 755 untrick-scanner-firewall /usr/local/sbin/untrick-scanner-firewall
 install -m 644 untrick-scanner.service /etc/systemd/system/untrick-scanner.service
 docker build -q -t untrick-scanner:1 /opt/untrick-scanner
@@ -23,5 +37,10 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 2
 done
 curl -fsS http://127.0.0.1:8090/health && echo
+
+# Admin page: inside the tailnet only (tailscale serve, not funnel), on port 8443.
+tailscale serve --bg --https=8443 http://127.0.0.1:8091 >/dev/null
+echo "Admin page: https://$(tailscale status --json | sed -n 's/.*"DNSName": *"\([^"]*\)\.".*/\1/p' | head -1):8443/"
+echo "Forminit webhook URL: https://$(tailscale status --json | sed -n 's/.*"DNSName": *"\([^"]*\)\.".*/\1/p' | head -1)/scan/hook"
 docker logs --tail 2 untrick-scanner
 echo "Done. Customer mode: docker exec untrick-scanner node admin.mjs help"

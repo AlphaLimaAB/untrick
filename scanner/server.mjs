@@ -24,6 +24,8 @@ import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { dataDir, openStore, day, localHour } from './store.mjs';
 import { deepScan, priceRound, inSalesSeason } from './deep.mjs';
+import { loadSecret, verify, toLead } from './hook.mjs';
+import { startAdmin } from './admin-web.mjs';
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -488,6 +490,24 @@ const server = http.createServer(async (req, res) => {
     });
     return res.end();
   }
+  // Forminit webhook: website form submissions become leads in the admin page
+  if (req.method === 'POST' && path === '/hook') {
+    if (!store) return send(res, 503, { error: 'off' });
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) { size += chunk.length; if (size > 200000) return send(res, 413, { error: 'too_large' }); chunks.push(chunk); }
+    const raw = Buffer.concat(chunks);
+    if (!verify(WEBHOOK_SECRET, req.headers, raw)) return send(res, 401, { error: 'signature' });
+    try {
+      const lead = toLead(JSON.parse(raw.toString('utf8')), req.headers['forminit-webhook-id']);
+      const added = store.addLead(lead);
+      console.log(`${new Date().toISOString()} lead ${lead.kind} ${added ? 'added' : 'duplicate'}`);
+      return send(res, 200, { ok: true });
+    } catch (e) {
+      return send(res, 400, { error: 'payload' });
+    }
+  }
+
   if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, queue: publicQueued(), running }, origin);
 
   if (req.method === 'POST' && path === '/') {
@@ -526,6 +546,12 @@ const server = http.createServer(async (req, res) => {
   }
   return send(res, 404, { error: 'not_found' }, origin);
 });
+
+const WEBHOOK_SECRET = loadSecret();
+if (store) {
+  startAdmin({ store, dataDir: DATA, port: Number(process.env.ADMIN_PORT || 8091), logins: (process.env.ADMIN_LOGINS || '').split(',').filter(Boolean) });
+  setInterval(() => { try { store.pruneLeads(); } catch (e) { /* next time */ } }, 6 * 3600000).unref();
+}
 
 server.listen(PORT, '0.0.0.0', () => console.log(`untrick-scanner listening on ${PORT}, customer mode ${store ? 'on (' + DATA + ')' : 'off'}`));
 process.on('SIGTERM', async () => { if (browser) await browser.close().catch(() => {}); process.exit(0); });

@@ -29,6 +29,7 @@ export const STATUSES = ['New', 'Open', 'Fixed', 'Reopened', 'Accepted risk'];
 export const SEVERITIES = ['High', 'Medium', 'Low', 'Observation'];
 export const SITE_STATUSES = ['Onboarding', 'Active', 'Paused', 'Ended'];
 export const AUTO_WHERE = 'Front page';
+export const LEAD_STATUSES = ['New', 'Verifying', 'Not eligible', 'Scanning', 'Results sent', 'Call booked', 'Customer', 'Declined', 'Test', 'Answered'];
 
 export function dataDir() {
   const dir = process.env.DATA_DIR || '/data';
@@ -101,6 +102,12 @@ export function openStore(dir) {
       site_id TEXT NOT NULL, url TEXT NOT NULL, day TEXT NOT NULL, price REAL NOT NULL, was REAL, evidence TEXT,
       PRIMARY KEY (site_id, url, day)
     );
+    CREATE TABLE IF NOT EXISTS leads (
+      id TEXT PRIMARY KEY, received TEXT NOT NULL, kind TEXT NOT NULL, website TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+      language TEXT NOT NULL DEFAULT '', checkout INTEGER NOT NULL DEFAULT 0, testorder INTEGER NOT NULL DEFAULT 0,
+      topic TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'New', due TEXT,
+      results_link TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', site_id TEXT, updated TEXT
+    );
     CREATE INDEX IF NOT EXISTS scans_site ON scans(site_id, started);
     CREATE INDEX IF NOT EXISTS events_site ON events(site_id, at);
   `);
@@ -159,6 +166,10 @@ export function openStore(dir) {
       const allowed = { url: 'url', company: 'company', plan: 'plan', status: 'status', every: 'every_days', notes: 'notes', markets: 'markets' };
       if (!allowed[field]) throw new Error(`unknown field ${field}`);
       if (field === 'status' && !SITE_STATUSES.includes(value)) throw new Error(`status must be one of ${SITE_STATUSES.join(', ')}`);
+      if (field === 'markets' && String(value).trim().toLowerCase() === 'auto') {
+        q("UPDATE sites SET markets_source = 'auto' WHERE id = ?").run(id);
+        return site(id);
+      }
       q(`UPDATE sites SET ${allowed[field]} = ? WHERE id = ?`).run(field === 'every' ? Number(value) : field === 'markets' ? value.toUpperCase().replace(/[^A-Z,]/g, '') : value, id);
       // Markets set by hand are kept; 'auto' hands them back to detection.
       if (field === 'markets') q('UPDATE sites SET markets_source = ? WHERE id = ?').run(value.toLowerCase() === 'auto' ? 'auto' : 'manual', id);
@@ -319,6 +330,30 @@ export function openStore(dir) {
 
     pagesFor: (siteId) => q('SELECT url, kind, first_seen, last_seen, changed_at FROM pages WHERE site_id = ? ORDER BY kind').all(siteId),
     priceHistory: (siteId, url) => q('SELECT url, day, price, was FROM prices WHERE site_id = ? AND (? IS NULL OR url = ?) ORDER BY url, day').all(siteId, url || null, url || null),
+
+    // ---- Leads: free-check requests and contact messages from the website (via the Forminit webhook) ----
+    addLead(l) {
+      const due = l.kind === 'check' ? new Date(Date.parse(l.received) + 24 * 3600000).toISOString() : null;
+      const r = q(`INSERT OR IGNORE INTO leads (id, received, kind, website, email, language, checkout, testorder, topic, message, due, updated)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(l.id, l.received, l.kind, l.website || '', l.email || '', l.language || '',
+        l.checkout ? 1 : 0, l.testorder ? 1 : 0, l.topic || '', (l.message || '').slice(0, 2000), due, l.received);
+      return r.changes > 0;
+    },
+    lead: (id) => q('SELECT * FROM leads WHERE id = ?').get(id) || null,
+    leads: (limit = 500) => q('SELECT * FROM leads ORDER BY received DESC LIMIT ?').all(limit),
+    setLead(id, fields) {
+      const allowed = ['status', 'results_link', 'notes', 'site_id'];
+      for (const [k, v] of Object.entries(fields)) {
+        if (!allowed.includes(k)) continue;
+        if (k === 'status' && !LEAD_STATUSES.includes(v)) throw new Error('unknown status');
+        q(`UPDATE leads SET ${k} = ?, updated = ? WHERE id = ?`).run(String(v).slice(0, 2000), new Date().toISOString(), id);
+      }
+    },
+    // Personal data is kept at most 12 months (privacy policy): older leads lose their email address and message.
+    pruneLeads() {
+      const cutoff = new Date(Date.now() - 365 * 86400000).toISOString();
+      return q(`UPDATE leads SET email = '', message = '' WHERE received < ? AND (email != '' OR message != '')`).run(cutoff).changes;
+    },
 
     // A result Anton or the agent recorded by hand (checkout, terms, product pages and so on).
     recordManual({ siteId, rule, place, result, severity, latest, evidence }) {

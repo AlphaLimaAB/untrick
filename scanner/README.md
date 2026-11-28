@@ -68,6 +68,18 @@ On Anton's Mac, `mac-backup/untrick-backup.sh` runs every day at 12:15 (or when 
 LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud Drive, in
 `Business/Untrick/Scanner backup`. Nothing is deleted in iCloud. Log: `~/Library/Logs/untrick-backup.log`.
 
+## Admin page and leads
+
+- **Admin page** at `https://betting-pi.tail689e03.ts.net:8443/`, served by `tailscale serve`, so it is
+  reachable only from devices in Anton's tailnet; it is not on Funnel. Shows open leads, alerts, customers,
+  findings (change status, severity and notes), manual results, scans with evidence, price history, terms pages
+  and the monthly summary. Every form carries a token, and every request must carry Tailscale's login header.
+  `ADMIN_LOGINS` in `/etc/untrick-scanner.env` can limit it to named tailnet logins.
+- **Leads.** Forminit sends each website form submission to `https://betting-pi.tail689e03.ts.net/scan/hook`
+  (Workflow → Send webhook). The Pi checks the signature (`FORMINIT_SECRET` in `/etc/untrick-scanner.env`)
+  and stores only what the work needs: website, email, language, checkout permission, test order, topic and
+  message. IP address, browser and location are dropped. Email and message are removed after 12 months.
+
 ## Deploy or update (on the Pi)
 
 ```bash

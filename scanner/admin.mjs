@@ -3,7 +3,8 @@
 // Commands are listed by `node admin.mjs help`.
 import { mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { dataDir, openStore, day, siteIdFor, RULES, OPEN, TZ } from './store.mjs';
+import { dataDir, openStore, day, siteIdFor, RULES, OPEN } from './store.mjs';
+import { monthlySummary } from './summary.mjs';
 
 const HELP = `Untrick customer mode
 
@@ -23,6 +24,9 @@ const HELP = `Untrick customer mode
                                         Monthly summary in Markdown for the customer report
   prices <site> [url]                   Our price history (daily prices of tracked product pages)
   pages <site>                          Terms pages we keep snapshots of, and when they last changed
+  leads [N]                             The latest leads from the website form (default 30)
+  lead <id> <status|results|notes> <value>
+                                        Update a lead, for example: lead sub_123 status "Results sent"
   backup                                Consistent copy of the database to data/backup/ (keeps 30)
 
 Markets (for the monthly enforcement watch) are detected from the site at each scan.
@@ -58,15 +62,6 @@ const table = (rows) => {
   return rows.map((r) => r.map((v, i) => String(v ?? '').slice(0, 60).padEnd(widths[i])).join('  ')).join('\n');
 };
 const latestScore = (id) => (store.lastScans(id, 5).find((s) => s.status === 'done') || {}).score ?? '';
-
-// Start of a month in Stockholm time, as an ISO string.
-function monthStart(y, m) {
-  const guess = new Date(Date.UTC(y, m - 1, 1));
-  const off = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, timeZoneName: 'longOffset' }).formatToParts(guess)
-    .find((p) => p.type === 'timeZoneName').value.match(/([+-])(\d\d):(\d\d)/);
-  const minutes = off ? (off[1] === '-' ? -1 : 1) * (Number(off[2]) * 60 + Number(off[3])) : 0;
-  return new Date(guess.getTime() - minutes * 60000).toISOString();
-}
 
 switch (cmd) {
   case 'sites': {
@@ -168,52 +163,10 @@ switch (cmd) {
   case 'summary': {
     need(2, 'summary <site> <YYYY-MM> [--lang sv|en]');
     const s = siteOrFail(args[0]);
-    const [y, m] = args[1].split('-').map(Number);
-    if (!y || !m) fail('Month as YYYY-MM, for example 2026-12');
-    const from = monthStart(y, m);
-    const to = monthStart(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1);
-    const sv = (flags.lang || 'sv') === 'sv';
-    const t = sv
-      ? { title: 'Månadssammanfattning', scans: 'Skanningar', score: 'Untrick-poäng', none: 'Inga', fixed: 'Åtgärdat den här månaden', added: 'Nytt den här månaden', back: 'Har kommit tillbaka', open: 'Fortfarande öppet', accepted: 'Accepterad risk', since: 'sedan', days: 'dagar', evidence: 'Bevis (daterade skärmbilder) finns för varje skanning.', failed: 'misslyckades', terms: 'Ändrade villkor', campaigns: 'Kampanjer vi bevakade dagligen', draft: 'Utkast: "Det vi såg" är på engelska och skrivs om i rapporten.' }
-      : { title: 'Monthly summary', scans: 'Scans', score: 'Untrick score', none: 'None', fixed: 'Fixed this month', added: 'New this month', back: 'Came back', open: 'Still open', accepted: 'Accepted risk', since: 'since', days: 'days', evidence: 'Evidence (dated screenshots) is kept for every scan.', failed: 'failed', terms: 'Terms that changed', campaigns: 'Campaigns we watched daily', draft: '' };
-    const scans = store.scansFor(s.id, from, to);
-    const done = scans.filter((x) => x.status === 'done');
-    const events = store.eventsFor(s.id, from, to);
-    const reg = store.register(s.id);
-    const name = (rule) => (RULES[rule] ? `${rule} ${sv ? RULES[rule].sv : RULES[rule].title}` : rule);
-    const list = (items) => (items.length ? items.map((x) => `- ${x}`).join('\n') : `- ${t.none}`);
-    const out = [
-      `## ${t.title} – ${s.company || s.id} – ${args[1]}`,
-      '',
-      `**${t.scans}:** ${done.length}` + (scans.length > done.length ? ` (+${scans.length - done.length} ${t.failed})` : ''),
-      `**${t.score}:** ${done.length ? done.map((x) => `${day(x.started)}: ${x.score}`).join(' · ') : t.none}`,
-      '',
-      `### ${t.fixed}`,
-      list(events.filter((e) => e.to_status === 'Fixed').map((e) => `${name(e.rule)} (${e.place}), ${day(e.at)}`)),
-      '',
-      `### ${t.added}`,
-      list(events.filter((e) => e.to_status === 'New').map((e) => `${name(e.rule)} (${e.place}), ${day(e.at)}`)),
-      '',
-      `### ${t.back}`,
-      list(events.filter((e) => e.to_status === 'Reopened').map((e) => `${name(e.rule)} (${e.place}), ${day(e.at)}`)),
-      '',
-      `### ${t.terms}`,
-      list(events.filter((e) => e.to_status === 'Terms changed').map((e) => `${e.place}, ${day(e.at)} (${e.note})`)),
-      '',
-      `### ${t.campaigns}`,
-      list(events.filter((e) => e.to_status === 'Campaign detected').map((e) => `${day(e.at)}: ${e.note}`)),
-      '',
-      `### ${t.open}`,
-      list(reg.filter((f) => OPEN.includes(f.status) && f.first_seen < to).map((f) =>
-        `**${f.severity}** ${name(f.rule)} (${f.place}), ${t.since} ${day(f.first_seen)} (${Math.max(0, Math.round((Date.parse(to < new Date().toISOString() ? to : new Date().toISOString()) - Date.parse(f.first_seen)) / 86400000))} ${t.days}): ${f.latest}`)),
-      '',
-      `### ${t.accepted}`,
-      list(reg.filter((f) => f.status === 'Accepted risk').map((f) => `${name(f.rule)} (${f.place})${f.notes ? ': ' + f.notes : ''}`)),
-      '',
-      `_${t.evidence}_`
-    ];
-    if (t.draft) console.error(t.draft);
-    console.log(out.join('\n'));
+    let r;
+    try { r = monthlySummary(store, s, args[1], flags.lang || 'sv'); } catch (e) { fail(e.message); }
+    if (r.note) console.error(r.note);
+    console.log(r.markdown);
     break;
   }
   case 'prices': {
@@ -227,6 +180,22 @@ switch (cmd) {
     need(1, 'pages <site>');
     siteOrFail(args[0]);
     console.log(table([['Kind', 'First seen', 'Last seen', 'Last changed', 'URL'], ...store.pagesFor(args[0]).map((p) => [p.kind, day(p.first_seen), day(p.last_seen), day(p.changed_at), p.url])]));
+    break;
+  }
+  case 'leads': {
+    const rows = store.leads(Number(args[0] || 30));
+    console.log(table([['Id', 'Received', 'Type', 'Website', 'Email', 'Checkout', 'Test order', 'Due', 'Status'],
+      ...rows.map((l) => [l.id, l.received.slice(0, 16).replace('T', ' '), l.kind === 'contact' ? 'contact:' + l.topic : 'check', l.website, l.email,
+        l.checkout ? 'yes' : '', l.testorder ? 'yes' : '', l.due ? l.due.slice(0, 16).replace('T', ' ') : '', l.status])]));
+    break;
+  }
+  case 'lead': {
+    need(3, 'lead <id> <status|results|notes> <value>');
+    if (!store.lead(args[0])) fail(`No lead "${args[0]}".`);
+    const key = { status: 'status', results: 'results_link', notes: 'notes' }[args[1]];
+    if (!key) fail('Field must be status, results or notes');
+    store.setLead(args[0], { [key]: args.slice(2).join(' ') });
+    console.log(`${args[0]}: ${args[1]} = ${args.slice(2).join(' ')}`);
     break;
   }
   case 'backup': {
