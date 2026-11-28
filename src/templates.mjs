@@ -161,7 +161,7 @@ export function homePage({ site, t, lang, paths, alt }) {
     <p class="mismatch" id="mismatch" hidden>${esc(f.mismatch)}</p>
     <div class="consent">
       <input id="consent" name="fi-checkbox-consent" type="checkbox" value="yes" required>
-      <label for="consent">${esc(f.consent)} <a href="${paths.privacy}">${esc(f.privacyLink)}</a></label>
+      <label for="consent">${esc(f.consent)} <a href="${paths.terms}">${esc(f.termsLink)}</a> · <a href="${paths.privacy}">${esc(f.privacyLink)}</a></label>
     </div>
     <button class="btn" type="submit">${esc(f.next)}</button>
   </section>
