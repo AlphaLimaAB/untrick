@@ -51,7 +51,7 @@ export function describe(check) {
   const d = check.detail || {};
   switch (check.rule) {
     case 'UT-01': return d.link ? `Link found: "${d.link}". Content not checked automatically.` : 'No link about the right of withdrawal on the front page.';
-    case 'UT-10': return d.accept && d.reject ? `Accept "${d.accept}" and reject "${d.reject}" both on the first screen.` : d.accept ? `Accept "${d.accept}" on the first screen, no reject button there.` : 'No cookie banner buttons found.';
+    case 'UT-10': return d.noBanner ? 'No cookie banner, and none needed: no tracking or tracking cookies before a choice.' : d.accept && d.reject ? `Accept "${d.accept}" and reject "${d.reject}" both on the first screen.` : d.accept ? `Accept "${d.accept}" on the first screen, no reject button there.` : 'No cookie banner buttons found.';
     case 'UT-12': return d.serious == null ? 'Accessibility test did not run.' : `${d.serious} serious or critical WCAG errors on the front page` + (d.top && d.top.length ? ` (most: ${d.top.map((t) => `${t.id} ×${t.nodes}`).join(', ')}).` : '.');
     case 'UT-13': return d.link ? `Link found: "${d.link}".` : 'No link to an accessibility statement on the front page.';
     case 'UT-14': return d.words && d.words.length ? `Words seen: ${d.words.join(', ')}. Check that each claim is specific and proven.` : 'No generic environmental words seen.';
