@@ -372,7 +372,9 @@
   "footer": {
     "serviceBy": "{name} is a service by",
     "orgNr": "Reg. no.",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "terms": "Terms",
+    "accessibility": "Accessibility"
   },
   "privacy": {
     "slug": "privacy",
@@ -435,5 +437,135 @@
     "done": "Thank you! We will get back to you within one working day.",
     "orEmail": "You can also email us at",
     "errorTopic": "Choose what it is about."
+  },
+  "terms": {
+    "slug": "terms",
+    "title": "Terms of service",
+    "description": "Terms for Untrick's services to businesses: the free check, Monitoring and Enterprise.",
+    "draftNotice": "Draft – to be reviewed by a lawyer before the first agreement is signed.",
+    "intro": "These terms apply when a business uses {name}. {name} is a service by {company}, company registration number {orgNr}, {address}.",
+    "sections": [
+      {
+        "heading": "1. Who the terms apply to",
+        "body": [
+          "The terms apply between {company} (\"we\") and the business that orders a service (\"the customer\"). They cover the free check, Monitoring and Enterprise. We sell only to businesses, not to consumers.",
+          "Where the customer and we have agreed otherwise in writing, for example in an Enterprise quote, that takes precedence over these terms."
+        ]
+      },
+      {
+        "heading": "2. The service",
+        "body": [
+          "We check what can be seen on the customer's website against our list of e-commerce rules and present the results with issues, rule, severity and suggested fix.",
+          "The free check is a one-off review. Monitoring covers one website that we check every week, and daily during campaigns, with alerts, follow-up of fixed issues, price history, a log of changed terms, dated screenshots and a monthly summary. Enterprise covers what the quote says."
+        ]
+      },
+      {
+        "heading": "3. The results are not legal advice",
+        "body": [
+          "The results describe what we saw on the website at a given time and how it compares with our list of rules. They are not legal advice, and we do not guarantee that the website complies with the law or that an authority or court will reach the same view.",
+          "The customer is responsible for its website, for the decisions it makes and for following the rules that apply to its business."
+        ]
+      },
+      {
+        "heading": "4. How we work",
+        "body": [
+          "We visit the website as an ordinary visitor and at a normal pace. We never place an order, never pay and never enter card details or anyone else's personal data. With the customer's permission, we go through the checkout up to payment using {company}'s own company details.",
+          "The customer can ask us to pause or stop the checks at any time."
+        ]
+      },
+      {
+        "heading": "5. The customer's obligations",
+        "body": [
+          "The customer confirms that it owns the website or has the right to let us check it. For Monitoring, the customer gives us the test access agreed at the start, such as permission to go through the checkout, a test order or a test account, and tells us if the website changes address or platform."
+        ]
+      },
+      {
+        "heading": "6. Price and payment",
+        "body": [
+          "The free check costs nothing. Monitoring costs SEK 1,500 per month and website, excluding VAT. Enterprise costs what the quote says.",
+          "We invoice monthly in advance with 30 days' payment terms. Late payment carries interest under the Swedish Interest Act. We give at least 30 days' notice of price changes."
+        ]
+      },
+      {
+        "heading": "7. Term and termination",
+        "body": [
+          "Monitoring runs one month at a time. Either party may terminate the agreement with one calendar month's notice, in writing, for example by email. Enterprise runs as stated in the quote.",
+          "We may terminate with immediate effect if the customer does not pay despite a reminder, or uses the service for a website it has no right to let us check."
+        ]
+      },
+      {
+        "heading": "8. Dated screenshots and other records",
+        "body": [
+          "During the agreement we keep dated screenshots, copies of terms pages, price history and results for the customer's website. We keep them for 24 months after the agreement ends and then delete them. The customer can ask for a copy of its material during the agreement and for 30 days after it ends."
+        ]
+      },
+      {
+        "heading": "9. Limitation of liability",
+        "body": [
+          "We are liable only for direct loss caused by our negligence. Our total liability is limited to the amount the customer has paid for the service in the last twelve months. The free check comes without any warranty.",
+          "We are not liable for indirect loss, such as loss of profit, nor for administrative fines, penalties or other claims against the customer from authorities, courts or the customer's own customers.",
+          "The customer must notify us of a claim within three months of noticing, or when it should have noticed, the fault."
+        ]
+      },
+      {
+        "heading": "10. Confidentiality",
+        "body": [
+          "We treat the customer's results and what the customer tells us as confidential and do not show them to anyone without the customer's consent, unless the law requires it. We may use aggregated statistics from which the customer cannot be identified."
+        ]
+      },
+      {
+        "heading": "11. Personal data",
+        "body": [
+          "We process personal data about the customer's contact persons as described in our privacy policy. The service is based on what can be seen on the customer's website and is not intended to process personal data on the customer's behalf. Should that be needed, we will sign a data processing agreement."
+        ]
+      },
+      {
+        "heading": "12. Changes to the terms",
+        "body": [
+          "We may change these terms. We give at least 30 days' notice of material changes, and the customer may then terminate the agreement with effect from the day the change applies."
+        ]
+      },
+      {
+        "heading": "13. Governing law and disputes",
+        "body": [
+          "Swedish law applies. Disputes are settled by the general courts, with Stockholm District Court as the first instance."
+        ]
+      }
+    ],
+    "updated": "Last updated 28 November 2026."
+  },
+  "accessibility": {
+    "slug": "accessibility",
+    "title": "Accessibility",
+    "description": "How untrick.eu works for everyone, how we test it and how to reach us if something does not work.",
+    "intro": "We want everyone to be able to use untrick.eu, whatever their abilities. This page describes how the website meets the requirements and how to reach us if something does not work.",
+    "sections": [
+      {
+        "heading": "How we test",
+        "body": [
+          "Every change to the website is tested automatically against WCAG 2.1 level AA, at both mobile and desktop sizes, before it is published. A change is not published if the test finds errors.",
+          "The website is built for keyboard and screen reader use, with clear headings, labels on every field and visible focus. It works with zoom up to 400 percent without sideways scrolling, and sets no cookies. The forms can be sent without JavaScript."
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "body": [
+          "We know of no issues at the moment. Automatic tests do not catch everything, so please tell us if something does not work for you."
+        ]
+      },
+      {
+        "heading": "Contact us",
+        "body": [
+          "Email hello@untrick.eu or use the contact form. We reply within one working day and can always send the same information in another format."
+        ]
+      },
+      {
+        "heading": "Which rules apply",
+        "body": [
+          "Untrick sells only to businesses. The accessibility rules for e-commerce apply to services for consumers, but we meet the same requirements on our own website because we check them for our customers."
+        ]
+      }
+    ],
+    "updated": "Last reviewed 28 November 2026."
   }
 }

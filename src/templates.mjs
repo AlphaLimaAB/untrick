@@ -64,7 +64,7 @@ ${alternates}
 ${body}
 </main>
 <footer class="foot">
-  <p>${esc(t.footer.serviceBy)} ${esc(site.company.name)} · ${esc(t.footer.orgNr)} ${esc(site.company.orgNr)} · <a href="${paths.privacy}">${esc(t.footer.privacy)}</a></p>
+  <p>${esc(t.footer.serviceBy)} ${esc(site.company.name)} · ${esc(t.footer.orgNr)} ${esc(site.company.orgNr)} · <a href="${paths.privacy}">${esc(t.footer.privacy)}</a> · <a href="${paths.terms}">${esc(t.footer.terms)}</a> · <a href="${paths.accessibility}">${esc(t.footer.accessibility)}</a></p>
 </footer>
 ${analyticsTag(site)}<script src="/assets/main.js" defer></script>
 </body>
@@ -306,6 +306,26 @@ ${topics}
 </div>`;
   return layout({ site, t, lang, paths, alt, page: 'contact', title: `${c.title} – ${site.name}`, description: c.intro, body });
 }
+
+// Legal and information pages share one layout: title, optional notice, sections, last updated.
+function textPage({ site, t, lang, paths, alt }, key) {
+  const p = t[key];
+  const sections = p.sections
+    .map((s) => `
+  <h2>${esc(s.heading)}</h2>${[].concat(s.body).map((b) => `
+  <p>${esc(b)}</p>`).join('')}`)
+    .join('');
+  const body = `
+<div class="page legal">
+  <h1>${esc(p.title)}</h1>${p.draftNotice ? `
+  <p class="notice">${esc(p.draftNotice)}</p>` : ''}${p.intro ? `
+  <p>${esc(p.intro)}</p>` : ''}${sections}
+  <p class="muted">${esc(p.updated)}</p>
+</div>`;
+  return layout({ site, t, lang, paths, alt, page: key, title: `${p.title} – ${site.name}`, description: p.description || p.title, body });
+}
+export const termsPage = (args) => textPage(args, 'terms');
+export const accessibilityPage = (args) => textPage(args, 'accessibility');
 
 export function privacyPage({ site, t, lang, paths, alt }) {
   const p = t.privacy;
