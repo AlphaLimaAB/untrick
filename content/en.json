@@ -93,7 +93,8 @@
       "googlePings": "Only Google measurement without cookies (Consent Mode)",
       "chatFound": "Chat found:",
       "chatNote": "It must say that it is an AI.",
-      "odrFound": "The EU ODR platform closed on 20 July 2025. Remove the link."
+      "odrFound": "The EU ODR platform closed on 20 July 2025. Remove the link.",
+      "noBannerNeeded": "No banner needed: the site does not track visitors"
     }
   },
   "pages": {

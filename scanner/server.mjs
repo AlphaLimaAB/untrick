@@ -242,7 +242,14 @@ async function runChecks(page, net = { requests: [], cookies: [] }) {
   checks.push({ rule: 'UT-17', area: 'company', result: ORGNR.test(facts.text) ? 'ok' : 'check', detail: {} });
 
   // UT-21 tracking before consent (also part of the cookie area)
-  checks.push(trackingCheck(net.requests, net.cookies));
+  const tracking = trackingCheck(net.requests, net.cookies);
+  checks.push(tracking);
+  // No banner is needed when nothing is tracked: then UT-10 is a pass, not "could not be checked".
+  const ut10 = checks.find((c) => c.rule === 'UT-10');
+  if (ut10.result === 'unknown' && tracking.result === 'ok') {
+    ut10.result = 'ok';
+    ut10.detail = { noBanner: true };
+  }
 
   // UT-20 chat widgets: shown only when one is found; a person checks that it says it is an AI
   const chats = [...new Set(CHAT.filter(([re]) => net.requests.some((u) => re.test(u))).map(([, name]) => name))];

@@ -125,6 +125,7 @@
   }
   function detailText(c, q) {
     const x = c.detail || {};
+    if (c.rule === 'UT-10' && x.noBanner) return q.noBannerNeeded;
     if (c.rule === 'UT-10') return c.result === 'problem' ? q.noReject : x.accept && x.reject ? '"' + x.accept + '" / "' + x.reject + '"' : '';
     if (c.rule === 'UT-01' || c.rule === 'UT-13') return x.link ? q.found + ' "' + x.link + '"' : q.noLink;
     if (c.rule === 'UT-12') return typeof x.serious === 'number' ? x.serious + ' ' + q.seriousErrors : '';

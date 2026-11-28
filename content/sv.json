@@ -93,7 +93,8 @@
       "googlePings": "Bara Google-mätning utan kakor (Consent Mode)",
       "chatFound": "Chatt hittad:",
       "chatNote": "Den ska tala om att den är en AI.",
-      "odrFound": "EU:s ODR-plattform stängdes 20 juli 2025. Ta bort länken."
+      "odrFound": "EU:s ODR-plattform stängdes 20 juli 2025. Ta bort länken.",
+      "noBannerNeeded": "Ingen banner behövs: sajten spårar inte besökarna"
     }
   },
   "pages": {
