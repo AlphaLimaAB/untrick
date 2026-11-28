@@ -187,3 +187,10 @@ main > *, .done > * { min-width: 0; }
   .compare th, .compare td { padding: 12px 10px; }
   .start { gap: 24px; padding-bottom: 10vh; }
 }
+
+/* Very narrow screens or 400 % zoom (WCAG 1.4.10): no sideways scrolling. */
+.page, .headline { overflow-wrap: break-word; }
+@media (max-width: 360px) {
+  .headline { font-size: 28px; }
+  .page h1 { font-size: 30px; }
+}

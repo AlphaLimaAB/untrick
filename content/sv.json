@@ -372,7 +372,9 @@
   "footer": {
     "serviceBy": "{name} är en tjänst från",
     "orgNr": "Org.nr",
-    "privacy": "Integritetspolicy"
+    "privacy": "Integritetspolicy",
+    "terms": "Villkor",
+    "accessibility": "Tillgänglighet"
   },
   "privacy": {
     "slug": "integritet",
@@ -435,5 +437,135 @@
     "done": "Tack! Vi hör av oss inom en arbetsdag.",
     "orEmail": "Ni kan också mejla oss på",
     "errorTopic": "Välj vad det gäller."
+  },
+  "terms": {
+    "slug": "villkor",
+    "title": "Avtalsvillkor",
+    "description": "Villkor för Untricks tjänster till företag: den gratis kollen, Bevakning och Enterprise.",
+    "draftNotice": "Utkast – granskas av jurist innan det första avtalet tecknas.",
+    "intro": "De här villkoren gäller när ett företag använder {name}. {name} är en tjänst från {company}, org.nr {orgNr}, Näckrosvägen 5, 181 61 Lidingö.",
+    "sections": [
+      {
+        "heading": "1. Vem villkoren gäller för",
+        "body": [
+          "Villkoren gäller mellan {company} (”vi”) och det företag som beställer en tjänst (”kunden”). De gäller den gratis kollen, Bevakning och Enterprise. Vi säljer bara till företag, inte till konsumenter.",
+          "Har kunden och vi kommit överens om något annat skriftligt, till exempel i en offert för Enterprise, gäller det före de här villkoren."
+        ]
+      },
+      {
+        "heading": "2. Tjänsten",
+        "body": [
+          "Vi kontrollerar det som syns på kundens webbplats mot vår lista över regler för e-handel, och redovisar resultatet med brister, regel, allvarlighet och förslag på åtgärd.",
+          "Den gratis kollen är en engångsgranskning. Bevakning omfattar en webbplats som vi kontrollerar varje vecka och dagligen under kampanjer, med larm, uppföljning av åtgärdade brister, prishistorik, logg över ändrade villkor, daterade skärmdumpar och en månadssammanfattning. Enterprise omfattar det som står i offerten."
+        ]
+      },
+      {
+        "heading": "3. Resultatet är inte juridisk rådgivning",
+        "body": [
+          "Resultatet beskriver vad vi såg på webbplatsen vid en viss tidpunkt och hur det förhåller sig till vår regellista. Det är inte juridisk rådgivning, och vi garanterar inte att webbplatsen följer lagen eller att en myndighet eller domstol gör samma bedömning.",
+          "Kunden ansvarar själv för sin webbplats, för de beslut kunden fattar och för att följa de regler som gäller kundens verksamhet."
+        ]
+      },
+      {
+        "heading": "4. Så går vi till väga",
+        "body": [
+          "Vi besöker webbplatsen som en vanlig besökare och i normal takt. Vi lägger aldrig en order, betalar aldrig och anger aldrig kortuppgifter eller någon annans personuppgifter. Om kunden ger oss tillåtelse går vi igenom kassan fram till betalningen med {company}s egna företagsuppgifter.",
+          "Kunden kan när som helst be oss pausa eller avsluta kontrollerna."
+        ]
+      },
+      {
+        "heading": "5. Kundens åtaganden",
+        "body": [
+          "Kunden intygar att kunden äger webbplatsen eller har rätt att låta oss kontrollera den. För Bevakning ger kunden oss den testtillgång som vi kommer överens om vid starten, till exempel tillåtelse att gå igenom kassan, en testorder eller ett testkonto, och berättar om webbplatsen byter adress eller plattform."
+        ]
+      },
+      {
+        "heading": "6. Pris och betalning",
+        "body": [
+          "Den gratis kollen kostar ingenting. Bevakning kostar 1 500 kronor per månad och webbplats, exklusive moms. Enterprise kostar det som står i offerten.",
+          "Vi fakturerar månadsvis i förskott med 30 dagars betalningstid. Vid sen betalning har vi rätt till dröjsmålsränta enligt räntelagen. Vi meddelar prisändringar minst 30 dagar i förväg."
+        ]
+      },
+      {
+        "heading": "7. Avtalstid och uppsägning",
+        "body": [
+          "Bevakning löper en månad i taget. Båda parter kan säga upp avtalet med en kalendermånads uppsägningstid. Uppsägningen ska göras skriftligt, till exempel med e-post. Enterprise löper enligt offerten.",
+          "Vi får säga upp avtalet med omedelbar verkan om kunden inte betalar trots påminnelse, eller om kunden använder tjänsten för en webbplats som kunden inte har rätt att låta oss kontrollera."
+        ]
+      },
+      {
+        "heading": "8. Daterade skärmdumpar och annan lagring",
+        "body": [
+          "Under avtalet sparar vi daterade skärmdumpar, kopior av villkorssidor, prishistorik och resultat för kundens webbplats. Vi sparar dem i 24 månader efter att avtalet har upphört och raderar dem sedan. Kunden kan be om en kopia av sitt material under avtalet och 30 dagar efter att det har upphört."
+        ]
+      },
+      {
+        "heading": "9. Ansvarsbegränsning",
+        "body": [
+          "Vi ansvarar bara för direkt skada som vi har orsakat genom vårdslöshet. Vårt sammanlagda ansvar är begränsat till det belopp som kunden har betalat för tjänsten under de senaste tolv månaderna. För den gratis kollen lämnar vi inga garantier.",
+          "Vi ansvarar inte för indirekt skada, till exempel utebliven vinst, och inte för sanktionsavgifter, viten eller andra krav som riktas mot kunden från myndigheter, domstolar eller kundens kunder.",
+          "Kunden ska meddela oss ett krav inom tre månader från att kunden märkte, eller borde ha märkt, felet."
+        ]
+      },
+      {
+        "heading": "10. Sekretess",
+        "body": [
+          "Vi behandlar kundens resultat och det kunden berättar för oss som konfidentiellt och visar det inte för någon annan utan kundens godkännande, om inte lag kräver det. Vi får använda sammanställd statistik där kunden inte kan identifieras."
+        ]
+      },
+      {
+        "heading": "11. Personuppgifter",
+        "body": [
+          "Vi behandlar personuppgifter om kundens kontaktpersoner enligt vår integritetspolicy. Tjänsten bygger på det som syns på kundens webbplats och är inte avsedd att behandla personuppgifter för kundens räkning. Skulle det ändå behövas tecknar vi ett personuppgiftsbiträdesavtal."
+        ]
+      },
+      {
+        "heading": "12. Ändringar av villkoren",
+        "body": [
+          "Vi får ändra villkoren. Väsentliga ändringar meddelar vi minst 30 dagar innan de börjar gälla. Kunden kan då säga upp avtalet till den dag ändringen börjar gälla."
+        ]
+      },
+      {
+        "heading": "13. Tillämplig lag och tvister",
+        "body": [
+          "Svensk lag gäller. Tvister avgörs av allmän domstol med Stockholms tingsrätt som första instans."
+        ]
+      }
+    ],
+    "updated": "Senast uppdaterad 28 november 2026."
+  },
+  "accessibility": {
+    "slug": "tillganglighet",
+    "title": "Tillgänglighet",
+    "description": "Hur untrick.eu fungerar för alla, hur vi testar och hur ni når oss om något inte fungerar.",
+    "intro": "Vi vill att alla ska kunna använda untrick.eu, oavsett funktionsförmåga. Den här sidan beskriver hur webbplatsen uppfyller kraven och hur ni når oss om något inte fungerar.",
+    "sections": [
+      {
+        "heading": "Så testar vi",
+        "body": [
+          "Varje ändring av webbplatsen testas automatiskt mot WCAG 2.1 nivå AA, både i mobil- och datorstorlek, innan den publiceras. Ändringen publiceras inte om testet hittar fel.",
+          "Webbplatsen är byggd för tangentbord och skärmläsare, med tydliga rubriker, etiketter på alla fält och synligt fokus. Den fungerar med förstoring upp till 400 procent utan att sidan behöver rullas i sidled, och sätter inga kakor. Formulären går att skicka även utan JavaScript."
+        ]
+      },
+      {
+        "heading": "Kända brister",
+        "body": [
+          "Vi känner inte till några brister just nu. Automatiska tester hittar inte allt, så hör gärna av er om något inte fungerar för er."
+        ]
+      },
+      {
+        "heading": "Kontakta oss",
+        "body": [
+          "Mejla hello@untrick.eu eller använd kontaktformuläret. Vi svarar inom en arbetsdag och kan alltid skicka samma information i ett annat format."
+        ]
+      },
+      {
+        "heading": "Vilka regler som gäller",
+        "body": [
+          "Untrick säljer bara till företag. Lagen om tillgänglighet för e-handel gäller tjänster till konsumenter, men vi följer samma krav på vår egen webbplats eftersom vi kontrollerar dem hos våra kunder."
+        ]
+      }
+    ],
+    "updated": "Senast granskad 28 november 2026."
   }
 }
