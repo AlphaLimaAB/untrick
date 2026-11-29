@@ -16,7 +16,8 @@
     "pricing": "Jämför planer",
     "faq": "Vanliga frågor",
     "contact": "Kontakt",
-    "cta": "Gör en koll"
+    "cta": "Gör en koll",
+    "guides": "Guider"
   },
   "start": {
     "titleBefore": "Följer er butik ",
@@ -569,5 +570,17 @@
       }
     ],
     "updated": "Senast granskad 28 november 2026."
+  },
+  "guides": {
+    "slug": "guider",
+    "title": "Guider om reglerna för e-handel",
+    "description": "Korta guider om de konsumentregler som gäller svenska e-handlare: ångerknappen, priser, cookies, tillgänglighet och mer.",
+    "intro": "Korta guider om reglerna vi kontrollerar. Varje guide säger vad som gäller, vad som inte krävs och hur ni kollar er egen sajt.",
+    "updated": "Uppdaterad",
+    "sources": "Källor",
+    "rules": "Untricks kontrollpunkter",
+    "disclaimer": "Guiden är allmän information och ersätter inte juridisk rådgivning i ett enskilt fall.",
+    "cta": "Gör en koll av er domän",
+    "back": "Alla guider"
   }
 }

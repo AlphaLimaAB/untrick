@@ -16,7 +16,8 @@
     "pricing": "Compare plans",
     "faq": "FAQ",
     "contact": "Contact",
-    "cta": "Run a check"
+    "cta": "Run a check",
+    "guides": "Guides"
   },
   "start": {
     "titleBefore": "Does your shop follow ",
@@ -569,5 +570,17 @@
       }
     ],
     "updated": "Last reviewed 28 November 2026."
+  },
+  "guides": {
+    "slug": "guides",
+    "title": "Guides to e-commerce rules",
+    "description": "Short guides to the consumer rules that apply to online shops.",
+    "intro": "Short guides to the rules we check. Each says what applies, what is not required and how to check your own site.",
+    "updated": "Updated",
+    "sources": "Sources",
+    "rules": "Untrick checkpoints",
+    "disclaimer": "The guide is general information and does not replace legal advice on a specific case.",
+    "cta": "Check your domain",
+    "back": "All guides"
   }
 }

@@ -194,3 +194,11 @@ main > *, .done > * { min-width: 0; }
   .headline { font-size: 28px; }
   .page h1 { font-size: 30px; }
 }
+
+/* Guides */
+.guide-list { list-style: none; padding: 0; margin: 24px 0; display: flex; flex-direction: column; gap: 18px; }
+.guide-list a { font-size: 20px; font-weight: 700; }
+.guide-list p { margin: 4px 0 0; }
+.lead-strong { font-size: 20px; line-height: 1.5; }
+.guide ul { padding-left: 22px; }
+.guide li { margin: 6px 0; }
