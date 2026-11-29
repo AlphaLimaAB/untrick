@@ -24,7 +24,7 @@ if ! grep -q '^FORMINIT_SECRET=whsec_' "$ENV"; then
 fi
 
 mkdir -p /opt/untrick-scanner
-cp Dockerfile package.json package-lock.json server.mjs store.mjs admin.mjs deep.mjs hook.mjs admin-web.mjs summary.mjs README.md /opt/untrick-scanner/
+cp Dockerfile package.json package-lock.json server.mjs store.mjs admin.mjs deep.mjs hook.mjs admin-web.mjs summary.mjs prospect-mail.mjs README.md /opt/untrick-scanner/
 install -m 755 untrick-scanner-firewall /usr/local/sbin/untrick-scanner-firewall
 install -m 644 untrick-scanner.service /etc/systemd/system/untrick-scanner.service
 docker build -q -t untrick-scanner:1 /opt/untrick-scanner

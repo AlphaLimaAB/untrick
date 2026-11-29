@@ -26,6 +26,7 @@ import { dataDir, openStore, day, localHour } from './store.mjs';
 import { deepScan, priceRound, inSalesSeason } from './deep.mjs';
 import { loadSecret, verify, toLead } from './hook.mjs';
 import { startAdmin } from './admin-web.mjs';
+import { draftMail } from './prospect-mail.mjs';
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -202,7 +203,9 @@ async function runChecks(page, net = { requests: [], cookies: [] }) {
 
   // UT-01 withdrawal link visible somewhere on the page
   const withdraw = facts.links.find((t) => WITHDRAW.test(t));
-  checks.push({ rule: 'UT-01', area: 'withdrawal', result: withdraw ? 'check' : 'problem', detail: { link: withdraw || null } });
+  // The law does not require the function on the front page (it may sit behind a login), so a missing
+  // front-page link is something to check by hand, not a fault in itself.
+  checks.push({ rule: 'UT-01', area: 'withdrawal', result: 'check', detail: { link: withdraw || null } });
 
   // UT-12 accessibility: automatic WCAG 2.1 AA errors on the front page
   let a11y = null;
@@ -415,6 +418,27 @@ async function runPrices(siteId) {
   }
 }
 
+// Prospects: the same instant check as on the website, then a mail draft from what it saw. No evidence is kept.
+async function runProspect(id) {
+  try {
+    const p = store.prospect(id);
+    if (!p) return;
+    const url = normaliseUrl(p.website);
+    let result;
+    try {
+      if (!url || !(await safeHost(url.hostname))) throw new Error('blocked');
+      result = await withTimeout(scanUrl(url));
+    } catch (e) {
+      result = { status: 'failed', reason: failReason(e) };
+    }
+    const draft = result.status === 'done' ? draftMail(p, result.checks) : null;
+    store.recordProspectScan(id, result, draft);
+    return `${p.host} prospect ${result.status} score=${result.score ?? ''} ${draft ? draft.count + ' findings' : 'no draft'}`;
+  } finally {
+    queuedSites.delete('prospect:' + id);
+  }
+}
+
 async function pump() {
   if (running) return;
   const job = queue.shift();
@@ -423,7 +447,7 @@ async function pump() {
   const t0 = Date.now();
   let line;
   try {
-    line = job.kind === 'public' ? await runPublic(job.id) : job.kind === 'prices' ? await runPrices(job.siteId) : await runScheduled(job.siteId);
+    line = job.kind === 'public' ? await runPublic(job.id) : job.kind === 'prices' ? await runPrices(job.siteId) : job.kind === 'prospect' ? await runProspect(job.id) : await runScheduled(job.siteId);
   } catch (e) {
     line = `${job.kind} ${job.id || job.siteId} failed ${failReason(e)}`;
     if (browser) { await browser.close().catch(() => {}); browser = null; }
@@ -443,6 +467,12 @@ if (store) {
         if (queuedSites.has(site.id)) continue;
         queuedSites.add(site.id);
         queue.push({ kind: 'scheduled', siteId: site.id });
+      }
+      // Prospects are checked as soon as they are added, a few at a time, after any waiting customer work
+      for (const id of store.unscannedProspects()) {
+        if (queuedSites.has('prospect:' + id) || queue.length > 20) continue;
+        queuedSites.add('prospect:' + id);
+        queue.push({ kind: 'prospect', id });
       }
       if (inWindow) {
         for (const site of store.priceDueSites(day(new Date().toISOString()))) {
