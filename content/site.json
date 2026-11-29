@@ -23,5 +23,6 @@
   },
   "scanner": {
     "endpoint": "https://betting-pi.tail689e03.ts.net/scan"
-  }
+  },
+  "bookingUrl": "https://untrick.zohobookings.eu/274126000000035045"
 }

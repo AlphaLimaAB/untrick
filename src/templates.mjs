@@ -339,7 +339,7 @@ export function privacyPage({ site, t, lang, paths, alt }) {
   const body = `
 <div class="page legal">
   <h1>${esc(p.title)}</h1>
-  <p class="notice">${esc(p.draftNotice)}</p>${sections}
+${p.draftNotice ? `  <p class="notice">${esc(p.draftNotice)}</p>` : ''}${sections}
 </div>`;
   return layout({ site, t, lang, paths, alt, page: 'privacy', title: `${p.title} – ${site.name}`, description: p.title, body });
 }

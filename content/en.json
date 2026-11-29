@@ -382,7 +382,6 @@
   "privacy": {
     "slug": "privacy",
     "title": "Privacy policy",
-    "draftNotice": "Draft – to be reviewed by a lawyer before launch.",
     "sections": [
       {
         "heading": "Who is responsible for your data",
@@ -398,7 +397,7 @@
       },
       {
         "heading": "Where the data is stored and for how long",
-        "body": "The data is stored with our form provider inside the EU and on our own server in Sweden, where we handle requests and messages. We delete it no later than 12 months after the results are sent or we have replied to you, or earlier if you ask us to."
+        "body": "The data is stored with our form provider inside the EU and on our own server in Sweden, where we handle requests and messages. We delete it no later than 12 months after the results are sent or we have replied to you, or earlier if you ask us to. If you book a walk-through, the booking is handled by Zoho Bookings, with data centres in the EU."
       },
       {
         "heading": "Cookies and visitor statistics",
@@ -445,7 +444,6 @@
     "slug": "terms",
     "title": "Terms of service",
     "description": "Terms for Untrick's services to businesses: the free check, Monitoring and Enterprise.",
-    "draftNotice": "Draft – to be reviewed by a lawyer before the first agreement is signed.",
     "intro": "These terms apply when a business uses {name}. {name} is a service by {company}, company registration number {orgNr}, {address}.",
     "sections": [
       {
@@ -535,7 +533,7 @@
         ]
       }
     ],
-    "updated": "Last updated 28 November 2026."
+    "updated": "Last updated 29 November 2026."
   },
   "accessibility": {
     "slug": "accessibility",
