@@ -5,7 +5,8 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { day, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, siteIdFor } from './store.mjs';
+import { day, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor } from './store.mjs';
+import { findingLines, followUp } from './prospect-mail.mjs';
 import { monthlySummary } from './summary.mjs';
 
 const TOKEN = randomBytes(24).toString('hex');
@@ -24,7 +25,7 @@ table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}th,td{p
 th{font-weight:600;color:#555;background:#f3f2ec}.wrap{overflow-x:auto}a{color:#0b57d0}
 .b{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#eee}
 .b-new,.b-reopened,.b-high{background:#fde2df;color:#9b1c10}.b-open,.b-medium,.b-verifying,.b-scanning{background:#fff1c2;color:#7a5200}
-.b-fixed,.b-active,.b-customer,.b-results-sent,.b-ok{background:#dff3e2;color:#14642a}.b-accepted-risk,.b-low,.b-observation,.b-paused,.b-test{background:#e8eaf0;color:#333}
+.b-replied,.b-meeting,.b-pilot,.b-fixed,.b-active,.b-customer,.b-results-sent,.b-ok{background:#dff3e2;color:#14642a}.b-skip,.b-no-thanks,.b-do-not-contact,.b-accepted-risk,.b-low,.b-observation,.b-paused,.b-test{background:#e8eaf0;color:#333}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.card{background:#fff;border:1px solid #e6e4dc;border-radius:10px;padding:14px}
 .card b{display:block;font-size:26px}.muted{color:#666}.inline{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}
 .stack{display:flex;flex-direction:column;gap:8px;max-width:520px}.stack label{display:flex;flex-direction:column;gap:3px;font-weight:600;font-size:13px}
@@ -36,7 +37,7 @@ pre{white-space:pre-wrap;background:#fff;border:1px solid #ddd;padding:12px;bord
 function page(title, body, flash = '') {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${h(title)} · Untrick admin</title><style>${CSS}</style></head><body>
-<header><span class="logo">untrick admin</span><a href="/">Overview</a><a href="/leads">Leads</a><a href="/sites">Customers</a><a href="/sites/new">+ Customer</a></header>
+<header><span class="logo">untrick admin</span><a href="/">Overview</a><a href="/leads">Leads</a><a href="/prospects">Prospects</a><a href="/sites">Customers</a><a href="/sites/new">+ Customer</a></header>
 <main>${flash ? `<p class="flash">${h(flash)}</p>` : ''}${body}</main></body></html>`;
 }
 
@@ -79,7 +80,8 @@ function overview(store) {
   const latest = (id) => (store.lastScans(id, 5).find((x) => x.status === 'done') || {}).score ?? '–';
   return page('Overview', `<h1>Overview</h1>
 <div class="grid"><div class="card"><b>${open.length}</b>open leads</div><div class="card"><b>${sites.filter((s) => s.status === 'Active').length}</b>active customers</div>
-<div class="card"><b>${reg.filter((f) => OPEN.includes(f.status)).length}</b>open findings</div><div class="card"><b>${reg.filter((f) => f.status === 'Fixed').length}</b>fixed findings</div></div>
+<div class="card"><b>${reg.filter((f) => OPEN.includes(f.status)).length}</b>open findings</div><div class="card"><b>${reg.filter((f) => f.status === 'Fixed').length}</b>fixed findings</div>
+<div class="card"><b><a href="/prospects">${store.prospects().filter((p) => p.status === 'New' && p.draft).length}</a></b>prospects to email</div><div class="card"><b><a href="/prospects">${store.followupsDue().length}</a></b>follow-ups due</div></div>
 <h2>To do: leads</h2>${leadsTable(open)}
 <h2>Alerts, last 7 days</h2>${alertsHtml(store)}
 <h2>Customers</h2>${sitesTable(store, sites, latest)}`);
@@ -142,6 +144,53 @@ function sitePage(store, s, dataDir) {
 <h2>Terms pages</h2>${store.pagesFor(s.id).map((p) => `<div class="alert">${h(p.kind)}: <a href="${h(p.url)}" rel="noreferrer" target="_blank">${h(p.url)}</a> <span class="muted">first ${day(p.first_seen)} · last changed ${p.changed_at ? day(p.changed_at) : 'never'}</span></div>`).join('') || '<p class="muted">None yet.</p>'}`);
 }
 
+const mailto = (to, subject, body) => `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+function prospectRows(list) {
+  if (!list.length) return '<p class="muted">None.</p>';
+  return `<div class="wrap"><table><tr><th>Shop</th><th>Contact</th><th>Score</th><th>Findings</th><th>Status</th><th>Follow up</th></tr>${list.map((p) => {
+    const lines = p.checks ? findingLines(JSON.parse(p.checks)).length : '';
+    return `<tr><td><a href="/prospects/${encodeURIComponent(p.id)}">${h(p.company || p.host)}</a><div class="muted">${h(p.host)}</div></td><td>${h(p.name)}<div class="muted">${h(p.email || 'no email yet')}</div></td>
+<td>${p.scanned ? h(p.score ?? '–') : '<span class="muted">checking…</span>'}</td><td>${h(lines)}</td><td>${badge(p.status)}</td><td>${p.next_followup ? day(p.next_followup) : ''}</td></tr>`;
+  }).join('')}</table></div>`;
+}
+
+function prospectsPage(store) {
+  const all = store.prospects();
+  const due = store.followupsDue();
+  const groups = [
+    ['Follow up today', due],
+    ['To email', all.filter((p) => p.status === 'New' && p.draft)],
+    ['Being checked', all.filter((p) => p.status === 'New' && !p.scanned)],
+    ['Waiting for a reply', all.filter((p) => ['Contacted', 'Follow-up 1', 'Follow-up 2'].includes(p.status) && !due.includes(p))],
+    ['In progress', all.filter((p) => ['Replied', 'Meeting', 'Pilot', 'Customer'].includes(p.status))],
+    ['Closed', all.filter((p) => ['No thanks', 'Do not contact', 'Skip'].includes(p.status) || (p.status === 'New' && p.scanned && !p.draft))]
+  ];
+  return page('Prospects', `<h1>Prospects</h1>
+<p class="muted">Swedish shops to email. Each is checked automatically and gets a draft based on what we saw. Send at most 10 a day from your own mail; mark each one Contacted when sent.</p>
+${groups.map(([title, list]) => `<h2>${h(title)} (${list.length})</h2>${prospectRows(list)}`).join('')}
+<h2>Add a prospect</h2>${form('/prospects', `<label>Website <input name="website" placeholder="butik.se" required></label><label>Company <input name="company"></label>
+<label>Email (found on their site) <input name="email" type="email"></label><label>Contact name <input name="name"></label><label>Where found <input name="source" placeholder="kontakt-sidan"></label><button>Add and check</button>`, 'stack')}`);
+}
+
+function prospectPage(store, p) {
+  const checks = p.checks ? JSON.parse(p.checks) : [];
+  const lines = findingLines(checks);
+  const stage = p.status === 'Contacted' ? 1 : p.status === 'Follow-up 1' ? 2 : 0;
+  const fu = stage && p.subject ? followUp(stage, p.subject) : null;
+  const next = { New: 'Contacted', Contacted: 'Follow-up 1', 'Follow-up 1': 'Follow-up 2' }[p.status];
+  return page(p.host, `<h1>${h(p.company || p.host)} <span class="muted"><a href="${h(p.website)}" target="_blank" rel="noreferrer">${h(p.host)}</a></span></h1>
+<div class="grid"><div class="card"><b>${h(p.score ?? '–')}</b>instant-check score</div><div class="card"><b>${badge(p.status)}</b>status</div><div class="card"><b>${p.next_followup ? day(p.next_followup) : '–'}</b>next follow-up</div></div>
+${p.scan_error ? `<p>${badge('High')} The check could not read the site (${h(p.scan_error)}).</p>` : ''}
+<h2>What we saw</h2>${lines.length ? `<ul>${lines.map((l) => `<li>${h(l)}</li>`).join('')}</ul>` : '<p class="muted">Nothing to mention from the front page. Not worth an email now.</p>'}
+${fu ? `<h2>Follow-up ${stage}</h2><pre>${h(fu.body)}</pre><p><a href="${h(mailto(p.email, fu.subject, fu.body))}">Open in mail</a> · then ${form(`/prospects/${encodeURIComponent(p.id)}/status`, `<input type="hidden" name="status" value="${h(next)}"><button class="light">Mark ${h(next)}</button>`)}</p>` : ''}
+${p.draft ? `<h2>First email</h2>${form(`/prospects/${encodeURIComponent(p.id)}`, `<label>To <input name="email" type="email" value="${h(p.email)}" size="34"></label><label>Name <input name="name" value="${h(p.name)}"></label>
+<label>Subject <input name="subject" value="${h(p.subject)}" size="40"></label><label>Text <textarea name="draft" rows="18">${h(p.draft)}</textarea></label><label>Notes <textarea name="notes" rows="2">${h(p.notes)}</textarea></label><button>Save</button>`, 'stack')}
+<p>${p.email ? `<a href="${h(mailto(p.email, p.subject, p.draft))}">Open in mail</a>` : '<span class="muted">Add an email address first.</span>'}${p.status === 'New' ? ` · then ${form(`/prospects/${encodeURIComponent(p.id)}/status`, '<input type="hidden" name="status" value="Contacted"><button class="light">Mark Contacted</button>')}` : ''}</p>` : ''}
+<h2>Status</h2>${form(`/prospects/${encodeURIComponent(p.id)}/status`, `${sel('status', PROSPECT_STATUSES, p.status)}<button class="light">Save status</button> <span class="muted">"Do not contact" when they say no thanks to more mail.</span>`)}
+<p class="muted">Added ${day(p.added)}${p.source ? ' · found on ' + h(p.source) : ''}${p.contacted ? ' · first mail ' + day(p.contacted) : ''}</p>`);
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -184,6 +233,19 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
           store.setLead(l.id, { status: 'Customer', site_id: id });
           return redirect(`/sites/${encodeURIComponent(id)}`);
         }
+        if (parts[0] === 'prospects' && parts.length === 1) {
+          if (!String(f.website || '').trim()) return send(400, 'Website missing', 'text/plain');
+          const r = store.addProspect({ website: f.website.trim(), company: f.company || '', email: f.email || '', name: f.name || '', source: f.source || '' });
+          return r.added ? redirect(`/prospects/${encodeURIComponent(r.id)}`) : send(200, page('Not added', `<h1>Not added</h1><p>${h(r.reason)}.</p><p><a href="/prospects">Back</a></p>`));
+        }
+        if (parts[0] === 'prospects' && parts[2] === 'status') {
+          store.setProspect(parts[1], { status: f.status });
+          return redirect(`/prospects/${encodeURIComponent(parts[1])}`);
+        }
+        if (parts[0] === 'prospects' && parts.length === 2) {
+          store.setProspect(parts[1], { email: f.email, name: f.name, subject: f.subject, draft: f.draft, notes: f.notes });
+          return redirect(`/prospects/${encodeURIComponent(parts[1])}`);
+        }
         if (parts[0] === 'sites' && parts.length === 1) {
           let u = String(f.url || '').trim();
           if (!u) return send(400, 'Website missing', 'text/plain');
@@ -219,6 +281,11 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
       if (parts[0] === 'leads' && parts.length === 2) {
         const l = store.lead(parts[1]);
         return l ? send(200, leadPage(store, l)) : send(404, page('Not found', '<h1>No such lead</h1>'));
+      }
+      if (parts[0] === 'prospects' && parts.length === 1) return send(200, prospectsPage(store));
+      if (parts[0] === 'prospects' && parts.length === 2) {
+        const p = store.prospect(parts[1]);
+        return p ? send(200, prospectPage(store, p)) : send(404, page('Not found', '<h1>No such prospect</h1>'));
       }
       if (parts[0] === 'sites' && parts.length === 1) {
         const latest = (id) => (store.lastScans(id, 5).find((x) => x.status === 'done') || {}).score ?? '–';

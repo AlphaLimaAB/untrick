@@ -27,6 +27,9 @@ const HELP = `Untrick customer mode
   leads [N]                             The latest leads from the website form (default 30)
   lead <id> <status|results|notes> <value>
                                         Update a lead, for example: lead sub_123 status "Results sent"
+  prospects                             Prospects and their status
+  prospect add <website> [--company C] [--email E] [--name N] [--source S]
+                                        Add a shop to email; it is checked within minutes and gets a draft
   backup                                Consistent copy of the database to data/backup/ (keeps 30)
 
 Markets (for the monthly enforcement watch) are detected from the site at each scan.
@@ -196,6 +199,17 @@ switch (cmd) {
     if (!key) fail('Field must be status, results or notes');
     store.setLead(args[0], { [key]: args.slice(2).join(' ') });
     console.log(`${args[0]}: ${args[1]} = ${args.slice(2).join(' ')}`);
+    break;
+  }
+  case 'prospects': {
+    console.log(table([['Id', 'Host', 'Company', 'Email', 'Score', 'Status', 'Follow up'],
+      ...store.prospects().map((p) => [p.id, p.host, p.company, p.email, p.scanned ? p.score ?? '–' : 'checking', p.status, day(p.next_followup)])]));
+    break;
+  }
+  case 'prospect': {
+    if (args[0] !== 'add' || !args[1]) fail('Usage: prospect add <website> [--company C] [--email E] [--name N] [--source S]');
+    const r = store.addProspect({ website: args[1], company: flags.company || '', email: flags.email || '', name: flags.name || '', source: flags.source || '' });
+    console.log(r.added ? `Added ${r.id}` : `Not added: ${r.reason}`);
     break;
   }
   case 'backup': {

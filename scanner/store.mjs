@@ -29,6 +29,7 @@ export const STATUSES = ['New', 'Open', 'Fixed', 'Reopened', 'Accepted risk'];
 export const SEVERITIES = ['High', 'Medium', 'Low', 'Observation'];
 export const SITE_STATUSES = ['Onboarding', 'Active', 'Paused', 'Ended'];
 export const AUTO_WHERE = 'Front page';
+export const PROSPECT_STATUSES = ['New', 'Contacted', 'Follow-up 1', 'Follow-up 2', 'Replied', 'Meeting', 'Pilot', 'Customer', 'No thanks', 'Do not contact', 'Skip'];
 export const LEAD_STATUSES = ['New', 'Verifying', 'Not eligible', 'Scanning', 'Results sent', 'Call booked', 'Customer', 'Declined', 'Test', 'Answered'];
 
 export function dataDir() {
@@ -107,6 +108,12 @@ export function openStore(dir) {
       language TEXT NOT NULL DEFAULT '', checkout INTEGER NOT NULL DEFAULT 0, testorder INTEGER NOT NULL DEFAULT 0,
       topic TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'New', due TEXT,
       results_link TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', site_id TEXT, updated TEXT
+    );
+    CREATE TABLE IF NOT EXISTS prospects (
+      id TEXT PRIMARY KEY, added TEXT NOT NULL, host TEXT NOT NULL UNIQUE, website TEXT NOT NULL, company TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'New', score INTEGER, checks TEXT, scanned TEXT, scan_error TEXT,
+      subject TEXT NOT NULL DEFAULT '', draft TEXT NOT NULL DEFAULT '', contacted TEXT, next_followup TEXT, updated TEXT
     );
     CREATE INDEX IF NOT EXISTS scans_site ON scans(site_id, started);
     CREATE INDEX IF NOT EXISTS events_site ON events(site_id, at);
@@ -355,6 +362,47 @@ export function openStore(dir) {
       const cutoff = new Date(Date.now() - 365 * 86400000).toISOString();
       return q(`UPDATE leads SET email = '', message = '' WHERE received < ? AND (email != '' OR message != '')`).run(cutoff).changes;
     },
+
+    // ---- Prospects: shops we may email (Sweden, business addresses found on their own sites) ----
+    addProspect({ website, company = '', email = '', name = '', source = '', notes = '' }) {
+      const url = new URL(/^https?:/i.test(website) ? website : 'https://' + website);
+      const host = url.hostname.toLowerCase().replace(/^www\./, '');
+      if (q('SELECT 1 FROM prospects WHERE host = ?').get(host)) return { added: false, reason: 'already a prospect' };
+      if (q('SELECT 1 FROM sites WHERE id = ?').get(siteIdFor(host))) return { added: false, reason: 'already a customer' };
+      if (q("SELECT 1 FROM leads WHERE website LIKE ?").get('%' + host + '%')) return { added: false, reason: 'already a lead' };
+      const now = new Date().toISOString();
+      const id = 'p-' + host.replace(/[^a-z0-9]+/g, '-');
+      q(`INSERT INTO prospects (id, added, host, website, company, email, name, source, notes, updated) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .run(id, now, host, url.origin + url.pathname, company.slice(0, 120), email.slice(0, 200), name.slice(0, 120), source.slice(0, 200), notes.slice(0, 1000), now);
+      return { added: true, id };
+    },
+    prospect: (id) => q('SELECT * FROM prospects WHERE id = ?').get(id) || null,
+    prospects: () => q(`SELECT * FROM prospects ORDER BY CASE status WHEN 'New' THEN 0 WHEN 'Replied' THEN 1 WHEN 'Meeting' THEN 2 ELSE 3 END, added DESC`).all(),
+    unscannedProspects: () => q(`SELECT id FROM prospects WHERE scanned IS NULL AND status = 'New' ORDER BY added LIMIT 50`).all().map((r) => r.id),
+    recordProspectScan(id, result, draft) {
+      const now = new Date().toISOString();
+      q(`UPDATE prospects SET scanned = ?, score = ?, checks = ?, scan_error = ?, subject = ?, draft = ?,
+         status = CASE WHEN status = 'New' AND ? = 1 THEN 'Skip' ELSE status END, updated = ? WHERE id = ?`)
+        .run(now, result.score ?? null, JSON.stringify(result.checks || []), result.status === 'done' ? null : result.reason || 'failed',
+          draft ? draft.subject : '', draft ? draft.body : '', result.status === 'done' && !draft ? 1 : 0, now, id);
+    },
+    // Moving a prospect along sets the next follow-up date: 7 days after the first mail, 7 after the first reminder.
+    setProspect(id, fields) {
+      const now = new Date();
+      const p = this.prospect(id);
+      if (!p) throw new Error('no such prospect');
+      const set = (k, v) => q(`UPDATE prospects SET ${k} = ?, updated = ? WHERE id = ?`).run(v, now.toISOString(), id);
+      for (const k of ['company', 'email', 'name', 'notes', 'subject', 'draft']) if (fields[k] !== undefined) set(k, String(fields[k]).slice(0, 4000));
+      if (fields.status !== undefined && fields.status !== p.status) {
+        if (!PROSPECT_STATUSES.includes(fields.status)) throw new Error('unknown status');
+        set('status', fields.status);
+        const in7 = new Date(now.getTime() + 7 * 86400000).toISOString();
+        if (fields.status === 'Contacted') { set('contacted', now.toISOString()); set('next_followup', in7); }
+        else if (fields.status === 'Follow-up 1') set('next_followup', in7);
+        else set('next_followup', null);
+      }
+    },
+    followupsDue: () => q(`SELECT * FROM prospects WHERE next_followup IS NOT NULL AND next_followup <= ? ORDER BY next_followup`).all(new Date().toISOString()),
 
     // A result Anton or the agent recorded by hand (checkout, terms, product pages and so on).
     recordManual({ siteId, rule, place, result, severity, latest, evidence }) {
