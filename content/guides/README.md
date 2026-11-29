@@ -28,7 +28,7 @@ file into `/guider/<slug>/` and lists it on `/guider/`, in the sitemap and in `l
   before you cite it.
 - Say what is not required as well as what is, so shops do not over-fix.
 - Include a "Checklista" section and end with a short "Kolla er egen sajt" section.
-- Never claim the guide is reviewed by a lawyer until Engström & Hellman have reviewed it. The template adds
-  a disclaimer.
+- Never claim the guide is reviewed by a lawyer, and never name our legal advisers. Their approval covers
+  the checklist, not the guides. The template adds a disclaimer.
 - Link the Untrick rule IDs in `rules` (see the checklist).
 - Run `npm run check` before opening a PR. A guide is published only when Anton merges the PR.
