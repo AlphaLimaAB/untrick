@@ -382,7 +382,6 @@
   "privacy": {
     "slug": "integritet",
     "title": "Integritetspolicy",
-    "draftNotice": "Utkast – granskas av jurist innan lansering.",
     "sections": [
       {
         "heading": "Vem ansvarar för era uppgifter",
@@ -398,7 +397,7 @@
       },
       {
         "heading": "Var uppgifterna lagras och hur länge",
-        "body": "Uppgifterna lagras hos vårt formulärverktyg inom EU och på vår egen server i Sverige, där vi hanterar beställningar och meddelanden. Vi raderar dem senast 12 månader efter att resultatet skickats eller vi svarat er, eller tidigare om ni ber oss."
+        "body": "Uppgifterna lagras hos vårt formulärverktyg inom EU och på vår egen server i Sverige, där vi hanterar beställningar och meddelanden. Vi raderar dem senast 12 månader efter att resultatet skickats eller vi svarat er, eller tidigare om ni ber oss. Bokar ni en genomgång sköts bokningen av Zoho Bookings, med datacenter inom EU."
       },
       {
         "heading": "Kakor och besöksstatistik",
@@ -445,7 +444,6 @@
     "slug": "villkor",
     "title": "Avtalsvillkor",
     "description": "Villkor för Untricks tjänster till företag: den gratis kollen, Bevakning och Enterprise.",
-    "draftNotice": "Utkast – granskas av jurist innan det första avtalet tecknas.",
     "intro": "De här villkoren gäller när ett företag använder {name}. {name} är en tjänst från {company}, org.nr {orgNr}, Näckrosvägen 5, 181 61 Lidingö.",
     "sections": [
       {
@@ -535,7 +533,7 @@
         ]
       }
     ],
-    "updated": "Senast uppdaterad 28 november 2026."
+    "updated": "Senast uppdaterad 29 november 2026."
   },
   "accessibility": {
     "slug": "tillganglighet",
