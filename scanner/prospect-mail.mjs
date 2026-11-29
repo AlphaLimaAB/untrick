@@ -7,9 +7,9 @@ const LINES = {
   'UT-21': {
     problem: (d) => `Spårning startar innan besökaren har valt något i cookiebannern${(d.trackers || []).length ? ` (${d.trackers.slice(0, 3).join(', ')})` : ''}.`
   },
-  'UT-12': { problem: (d) => `Automatiska tester hittade ${d.serious} allvarliga tillgänglighetsfel på startsidan. Sedan juni 2025 ska e-handel gå att använda för alla.` },
-  'UT-13': { problem: () => 'Vi hittade ingen information om hur sajten uppfyller tillgänglighetskraven, som e-handel ska publicera sedan juni 2025.' },
-  'UT-14': { check: (d) => `Startsidan använder ord som ${(d.words || []).slice(0, 2).map((w) => `"${w}"`).join(' och ')}. Från 27 september 2026 får sådana ord bara användas om påståendet kan visas med en erkänd miljömärkning.` },
+  'UT-12': { problem: (d) => `Automatiska tester hittade ${d.serious} allvarliga tillgänglighetsfel på startsidan. Sedan juni 2025 ska e-handel gå att använda för alla, utom hos mikroföretag.` },
+  'UT-13': { problem: () => 'Vi hittade ingen information om hur sajten uppfyller tillgänglighetskraven, som e-handel ska publicera sedan juni 2025 (mikroföretag undantas).' },
+  'UT-14': { check: (d) => `Startsidan använder ord som ${(d.words || []).slice(0, 2).map((w) => `"${w}"`).join(' och ')}. Enligt EU:s nya regler, som i Sverige föreslås gälla från 1 maj 2027, får sådana ord bara användas om påståendet kan visas med en erkänd miljömärkning.` },
   'UT-17': { problem: () => 'Vi hittade inget organisationsnummer på startsidan. Företagsnamn, organisationsnummer och kontaktuppgifter ska vara lätta att hitta.' },
   'UT-20': { check: (d) => `Ni har en chatt (${(d.vendors || []).join(', ')}). Om den drivs av AI ska den sedan 2 augusti 2026 tala om det för besökaren.` },
   'UT-22': { check: () => 'Startsidan länkar fortfarande till EU:s plattform för tvistlösning online, som stängdes 20 juli 2025.' }
