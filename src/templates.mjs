@@ -24,9 +24,10 @@ const analyticsTag = (site) => (site.analytics && site.analytics.endpoint
   ? `<script data-goatcounter="${esc(site.analytics.endpoint)}" async src="${esc(site.analytics.script)}"></script>\n`
   : '');
 
-function layout({ site, t, lang, title, description, body, paths, alt, page }) {
+function layout({ site, t, lang, title, description, body, paths, alt, page, head = '', single = false }) {
   const canonical = site.baseUrl ? `<link rel="canonical" href="${esc(site.baseUrl + paths[page])}">` : '';
-  const alternates = site.baseUrl
+  // Pages that exist in one language only (the Swedish guides) get no hreflang pair.
+  const alternates = site.baseUrl && !single
     ? `<link rel="alternate" hreflang="${lang}" href="${esc(site.baseUrl + paths[page])}">\n<link rel="alternate" hreflang="${alt.lang}" href="${esc(site.baseUrl + alt.paths[page])}">`
     : '';
   const contact = `<a href="${paths.contact}">${esc(t.menu.contact)}</a>`;
@@ -43,7 +44,7 @@ ${alternates}
 <link rel="preload" href="/assets/fonts/archivo-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/styles.css">
 <script>document.documentElement.classList.add('js');</script>
-</head>
+${head}</head>
 <body>
 <a class="skip" href="#main">${esc(t.ui.skip)}</a>
 <header class="top">
@@ -51,11 +52,12 @@ ${alternates}
     <summary aria-label="${esc(t.ui.menu)}">${ICON_MENU}${ICON_CLOSE}</summary>
     <nav class="menu-panel" aria-label="${esc(t.ui.menu)}">
       <a href="${paths.home}">${esc(t.menu.cta)}</a>
-      <a href="${paths.how}">${esc(t.menu.how)}</a>
+      <a href="${paths.how}">${esc(t.menu.how)}</a>${paths.guides ? `
+      <a href="${paths.guides}">${esc(t.menu.guides)}</a>` : ''}
       <a href="${paths.pricing}">${esc(t.menu.pricing)}</a>
       <a href="${paths.faq}">${esc(t.menu.faq)}</a>
       ${contact}
-      <a class="lang" href="${alt.paths[page]}" hreflang="${alt.lang}" lang="${alt.lang}">${esc(t.ui.otherLanguage)}</a>
+      <a class="lang" href="${single ? alt.paths.home : alt.paths[page]}" hreflang="${alt.lang}" lang="${alt.lang}">${esc(t.ui.otherLanguage)}</a>
     </nav>
   </details>
   <a class="logo" href="${paths.home}"><span class="un">un${UNDERLINE}</span>trick</a>
@@ -210,7 +212,7 @@ export function homePage({ site, t, lang, paths, alt }) {
 </div>
 </section>`;
 
-  return layout({ site, t, lang, paths, alt, page: 'home', title: t.meta.title, description: t.meta.description, body });
+  return layout({ site, t, lang, paths, alt, head: site.baseUrl ? organizationLd(site) : '', page: 'home', title: t.meta.title, description: t.meta.description, body });
 }
 
 const cta = (t, paths) => `<p class="cta"><a class="btn" href="${paths.home}">${esc(t.pages.cta)}</a></p>`;
@@ -340,4 +342,52 @@ export function privacyPage({ site, t, lang, paths, alt }) {
   <p class="notice">${esc(p.draftNotice)}</p>${sections}
 </div>`;
   return layout({ site, t, lang, paths, alt, page: 'privacy', title: `${p.title} – ${site.name}`, description: p.title, body });
+}
+
+// Structured data (JSON-LD) for search engines and AI answers. JSON is escaped for safe use inside <script>.
+const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>\n`;
+export const organizationLd = (site) => ld({
+  '@context': 'https://schema.org', '@type': 'Organization', name: site.name, url: site.baseUrl,
+  legalName: site.company.name, email: site.contactEmail, identifier: site.company.orgNr,
+  address: { '@type': 'PostalAddress', streetAddress: 'Näckrosvägen 5', postalCode: '181 61', addressLocality: 'Lidingö', addressCountry: 'SE' }
+});
+
+export function guidesIndexPage({ site, t, lang, paths, alt, guides }) {
+  const g = t.guides;
+  const list = guides.map((x) => `
+  <li><a href="${paths.guides}${esc(x.slug)}/">${esc(x.title)}</a><p class="muted">${esc(x.description)}</p></li>`).join('');
+  const body = `
+<div class="page legal guides">
+  <h1>${esc(g.title)}</h1>
+  <p>${esc(g.intro)}</p>
+  <ul class="guide-list">${list}
+  </ul>
+  <p><a class="btn" href="${paths.home}">${esc(g.cta)}</a></p>
+</div>`;
+  return layout({ site, t, lang, paths, alt, page: 'guides', single: true, title: `${g.title} – ${site.name}`, description: g.description, body });
+}
+
+export function guidePage({ site, t, lang, paths, alt, guide }) {
+  const g = t.guides;
+  const url = `${paths.guides}${guide.slug}/`;
+  const sections = guide.sections.map((s) => `
+  <h2>${esc(s.heading)}</h2>${(s.body || []).map((b) => `
+  <p>${esc(b)}</p>`).join('')}${s.list ? `
+  <ul>${s.list.map((li) => `<li>${esc(li)}</li>`).join('')}</ul>` : ''}`).join('');
+  const body = `
+<article class="page legal guide">
+  <p class="muted"><a href="${paths.guides}">${esc(g.back)}</a></p>
+  <h1>${esc(guide.title)}</h1>
+  <p class="lead-strong">${esc(guide.lead)}</p>${sections}
+  <p><a class="btn" href="${paths.home}">${esc(g.cta)}</a></p>
+  <h2>${esc(g.sources)}</h2>
+  <ul>${guide.sources.map((x) => `<li><a href="${esc(x.url)}" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul>
+  <p class="muted">${esc(g.rules)}: ${esc(guide.rules.join(', '))} · ${esc(g.updated)} ${esc(guide.updated)}. ${esc(g.disclaimer)}</p>
+</article>`;
+  const head = site.baseUrl ? ld({
+    '@context': 'https://schema.org', '@type': 'Article', headline: guide.title, description: guide.description, inLanguage: lang,
+    datePublished: guide.published, dateModified: guide.updated, mainEntityOfPage: site.baseUrl + url,
+    author: { '@type': 'Organization', name: site.name, url: site.baseUrl }, publisher: { '@type': 'Organization', name: site.company.name }
+  }) : '';
+  return layout({ site, t, lang, paths: { ...paths, guide: url }, alt, page: 'guide', single: true, head, title: `${guide.title} – ${site.name}`, description: guide.description, body });
 }

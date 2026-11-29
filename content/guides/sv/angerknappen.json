@@ -1,0 +1,63 @@
+{
+  "slug": "angerknappen",
+  "title": "Ångerknappen: så ska den fungera",
+  "description": "Sedan 19 juni 2026 ska e-handlare ha en ångerfunktion på sajten. Här är kraven, vad som inte krävs och en checklista.",
+  "rules": ["UT-01", "UT-02"],
+  "published": "2026-11-29",
+  "updated": "2026-11-29",
+  "lead": "Sedan 19 juni 2026 ska företag som säljer till konsumenter på nätet ha en ångerfunktion, en ”ångerknapp”, på samma webbplats eller i samma app där köpet gjordes. Kravet gäller avtal som ingås från och med den dagen.",
+  "sections": [
+    {
+      "heading": "Vad funktionen ska göra",
+      "list": [
+        "Finnas på samma webbplats eller i samma app där avtalet ingicks.",
+        "Vara tillgänglig under hela ångerfristen.",
+        "Vara tydligt märkt, till exempel ”Ångra avtalet här”.",
+        "Låta kunden ange eller bekräfta sitt namn, vilket avtal det gäller och i vilken elektronisk, läsbar och varaktig form mottagningsbeviset ska skickas.",
+        "Kräva att kunden uttryckligen bekräftar att avtalet ska frånträdas, så att ingen ångrar ett köp av misstag.",
+        "Leda till att ni utan dröjsmål skickar ett mottagningsbevis, i den form kunden valt, med uppgift om när meddelandet kom in."
+      ]
+    },
+    {
+      "heading": "Vad som inte krävs",
+      "body": [
+        "Funktionen behöver inte ligga på startsidan, i orderhistoriken eller under en viss meny, och den får finnas bakom en inloggning. Den ska ändå vara lätt att hitta.",
+        "Kravet ger ingen ny eller längre ångerrätt. Köp som saknar ångerrätt behöver ingen ångerfunktion."
+      ]
+    },
+    {
+      "heading": "Berätta om den före köpet",
+      "body": [
+        "Innan kunden köper ska kunden få veta att funktionen finns och var den finns. Se över era köpvillkor och informationen i kassan."
+      ]
+    },
+    {
+      "heading": "Om funktionen saknas",
+      "body": [
+        "Saknas funktionen kan det bedömas som otillbörlig marknadsföring. Det kan leda till förelägganden, viten och marknadsstörningsavgift."
+      ]
+    },
+    {
+      "heading": "Checklista",
+      "list": [
+        "Det finns en tydligt märkt länk eller knapp, till exempel ”Ångra avtalet här”.",
+        "Den går att hitta under hela ångerfristen, även efter leverans.",
+        "Kunden kan ange namn, vilket köp det gäller och var mottagningsbeviset ska skickas.",
+        "Det finns ett tydligt bekräftelsesteg innan ångern skickas.",
+        "Mottagningsbeviset kommer direkt och visar datum och tid.",
+        "Köpvillkoren och kassan berättar att funktionen finns och var."
+      ]
+    },
+    {
+      "heading": "Kolla er egen sajt",
+      "body": [
+        "Den gratis kollen går igenom ångerfunktionen och resten av köpflödet. Lägger ni en testorder kontrollerar vi hela vägen fram till mottagningsbeviset."
+      ]
+    }
+  ],
+  "sources": [
+    { "title": "Lag (2005:59) om distansavtal och avtal utanför affärslokaler", "url": "https://www.riksdagen.se/sv/dokument-lagar/dokument/_sfs-2005-59" },
+    { "title": "Proposition 2025/26:84 Ett stärkt konsumentskydd vid distansavtal", "url": "https://regeringen.se/rattsliga-dokument/proposition/2025/12/prop.-20252684" },
+    { "title": "CMS: Ny ”ångerknapp” krävs på e-handelsplattformar från den 19 juni 2026", "url": "https://cms.law/sv/swe/legal-updates/ny-aangerknapp-kraevs-paa-e-handelsplattformar-fraan-den-19-juni-2026" }
+  ]
+}

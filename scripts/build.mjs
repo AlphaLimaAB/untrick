@@ -3,7 +3,8 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { homePage, howPage, pricingPage, faqPage, contactPage, privacyPage, termsPage, accessibilityPage } from '../src/templates.mjs';
+import { readdirSync } from 'node:fs';
+import { homePage, howPage, pricingPage, faqPage, contactPage, privacyPage, termsPage, accessibilityPage, guidesIndexPage, guidePage } from '../src/templates.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -28,7 +29,7 @@ function fill(value) {
 }
 
 const homePath = (lang) => (lang === site.defaultLanguage ? '/' : `/${lang}/`);
-const pathsFor = (lang, t) => {
+const pathsFor = (lang, t) => { // eslint-disable-line
   const home = homePath(lang);
   return {
     home,
@@ -38,8 +39,18 @@ const pathsFor = (lang, t) => {
     contact: `${home}${t.contact.slug}/`,
     privacy: `${home}${t.privacy.slug}/`,
     terms: `${home}${t.terms.slug}/`,
-    accessibility: `${home}${t.accessibility.slug}/`
+    accessibility: `${home}${t.accessibility.slug}/`,
+    // Guides exist only in languages that have a guides section (Swedish first)
+    ...(t.guides && guidesFor(lang).length ? { guides: `${home}${t.guides.slug}/` } : {})
   };
+};
+
+// Guides: content/guides/<lang>/*.json, newest first.
+const guidesFor = (lang) => {
+  const dir = join(root, 'content/guides', lang);
+  let files = [];
+  try { files = readdirSync(dir).filter((f) => f.endsWith('.json')); } catch (e) { return []; }
+  return files.map((f) => fill(JSON.parse(readFileSync(join(dir, f), 'utf8')))).sort((a, b) => b.published.localeCompare(a.published) || a.title.localeCompare(b.title));
 };
 
 function write(path, html) {
@@ -64,6 +75,33 @@ for (const lang of site.languages) {
     write(allPaths[lang][page], render(args));
     pages.push(allPaths[lang][page]);
   }
+  const guides = allPaths[lang].guides ? guidesFor(lang) : [];
+  if (guides.length) {
+    write(allPaths[lang].guides, guidesIndexPage({ ...args, guides }));
+    pages.push(allPaths[lang].guides);
+    for (const guide of guides) {
+      const p = `${allPaths[lang].guides}${guide.slug}/`;
+      write(p, guidePage({ ...args, guide }));
+      pages.push(p);
+    }
+  }
+}
+
+// A short plain-text summary for AI assistants (llmstxt.org).
+{
+  const sv = texts[site.defaultLanguage];
+  const guideLines = guidesFor(site.defaultLanguage).map((g) => `- [${g.title}](${site.baseUrl || ''}${allPaths[site.defaultLanguage].guides}${g.slug}/): ${g.description}`);
+  writeFileSync(join(dist, 'llms.txt'), [
+    `# ${site.name}`, '',
+    `> ${site.name} kontrollerar svenska e-handelssajter mot konsumentreglerna: ångerknappen, priser och rabatter, kassan, cookies och spårning, tillgänglighet, miljöpåståenden, produktsäkerhet, AI-chattar och villkor. Gratis koll med resultat i mejlen inom 24 timmar, och bevakning varje vecka för 1 500 kr/mån. En tjänst från ${site.company.name}, org.nr ${site.company.orgNr}.`, '',
+    '## Sidor', '',
+    `- [Gör en koll](${site.baseUrl || ''}/): ${sv.meta.description}`,
+    `- [Så funkar det](${site.baseUrl || ''}${allPaths[site.defaultLanguage].how})`,
+    `- [Jämför planer](${site.baseUrl || ''}${allPaths[site.defaultLanguage].pricing})`,
+    `- [Vanliga frågor](${site.baseUrl || ''}${allPaths[site.defaultLanguage].faq})`,
+    `- [Avtalsvillkor](${site.baseUrl || ''}${allPaths[site.defaultLanguage].terms})`, '',
+    ...(guideLines.length ? ['## Guider', '', ...guideLines, ''] : [])
+  ].join('\n'));
 }
 
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n${site.baseUrl ? `Sitemap: ${site.baseUrl}/sitemap.xml\n` : ''}`);
