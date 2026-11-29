@@ -12,7 +12,7 @@ export const TZ = 'Europe/Stockholm';
 // "problem" and "check" open a finding with this default severity; null means the result counts as a pass.
 // Severities are proposals: change one with `admin.mjs set <site> <rule> severity <High|Medium|Low|Observation>`.
 export const RULES = {
-  'UT-01': { title: 'Withdrawal information reachable from the front page', sv: 'Information om ångerrätt nås från startsidan', problem: 'High', check: null },
+  'UT-01': { title: 'Withdrawal function easy to find', sv: 'Ångerfunktionen är lätt att hitta', problem: 'High', check: null },
   'UT-10': { title: 'Cookie banner: reject as easy as accept', sv: 'Kakbanner: lika lätt att neka som att godkänna', problem: 'High', check: 'Medium' },
   'UT-12': { title: 'Automatic WCAG 2.1 AA errors (serious or critical)', sv: 'Automatiska WCAG 2.1 AA-fel (allvarliga)', problem: 'Medium', check: 'Low' },
   'UT-13': { title: 'Accessibility statement published', sv: 'Tillgänglighetsredogörelse publicerad', problem: 'Medium', check: 'Low' },
@@ -51,7 +51,7 @@ export const siteIdFor = (host) => host.toLowerCase().replace(/^www\./, '').repl
 export function describe(check) {
   const d = check.detail || {};
   switch (check.rule) {
-    case 'UT-01': return d.link ? `Link found: "${d.link}". Content not checked automatically.` : 'No link about the right of withdrawal on the front page.';
+    case 'UT-01': return d.link ? `Link found: "${d.link}". Content not checked automatically.` : 'No withdrawal link on the front page. It may be elsewhere or behind a login: check by hand.';
     case 'UT-10': return d.noBanner ? 'No cookie banner, and none needed: no tracking or tracking cookies before a choice.' : d.accept && d.reject ? `Accept "${d.accept}" and reject "${d.reject}" both on the first screen.` : d.accept ? `Accept "${d.accept}" on the first screen, no reject button there.` : 'No cookie banner buttons found.';
     case 'UT-12': return d.serious == null ? 'Accessibility test did not run.' : `${d.serious} serious or critical WCAG errors on the front page` + (d.top && d.top.length ? ` (most: ${d.top.map((t) => `${t.id} ×${t.nodes}`).join(', ')}).` : '.');
     case 'UT-13': return d.link ? `Link found: "${d.link}".` : 'No link to an accessibility statement on the front page.';

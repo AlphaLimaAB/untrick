@@ -94,7 +94,8 @@
       "chatFound": "Chatt hittad:",
       "chatNote": "Den ska tala om att den är en AI.",
       "odrFound": "EU:s ODR-plattform stängdes 20 juli 2025. Ta bort länken.",
-      "noBannerNeeded": "Ingen banner behövs: sajten spårar inte besökarna"
+      "noBannerNeeded": "Ingen banner behövs: sajten spårar inte besökarna",
+      "noWithdrawLink": "Ingen länk på startsidan. Den kan finnas på annan plats, till exempel efter inloggning."
     },
     "termsLink": "Villkor"
   },

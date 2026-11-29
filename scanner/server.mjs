@@ -203,7 +203,9 @@ async function runChecks(page, net = { requests: [], cookies: [] }) {
 
   // UT-01 withdrawal link visible somewhere on the page
   const withdraw = facts.links.find((t) => WITHDRAW.test(t));
-  checks.push({ rule: 'UT-01', area: 'withdrawal', result: withdraw ? 'check' : 'problem', detail: { link: withdraw || null } });
+  // The law does not require the function on the front page (it may sit behind a login), so a missing
+  // front-page link is something to check by hand, not a fault in itself.
+  checks.push({ rule: 'UT-01', area: 'withdrawal', result: 'check', detail: { link: withdraw || null } });
 
   // UT-12 accessibility: automatic WCAG 2.1 AA errors on the front page
   let a11y = null;

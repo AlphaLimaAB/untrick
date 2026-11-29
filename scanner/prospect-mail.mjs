@@ -2,7 +2,7 @@
 // Wording rule: describe what we saw ("vi hittade ingen ..."), never claim that the shop breaks the law.
 
 const LINES = {
-  'UT-01': { problem: () => 'Vi hittade ingen länk till ångerfunktionen på startsidan. Sedan 19 juni 2026 ska kunderna kunna ångra ett köp direkt på sajten.' },
+  'UT-01': { check: (d) => (d.link ? null : 'Vi hittade ingen länk till en ångerfunktion på startsidan. Den behöver inte ligga just där, men sedan 19 juni 2026 ska kunderna kunna ångra ett köp direkt på sajten.') },
   'UT-10': { problem: () => 'Cookiebannern har en knapp för att godkänna men ingen för att neka på första skärmen. Att neka ska vara lika enkelt som att godkänna.' },
   'UT-21': {
     problem: (d) => `Spårning startar innan besökaren har valt något i cookiebannern${(d.trackers || []).length ? ` (${d.trackers.slice(0, 3).join(', ')})` : ''}.`
@@ -23,7 +23,8 @@ export function findingLines(checks) {
   for (const rule of ORDER) {
     const c = (checks || []).find((x) => x.rule === rule);
     const f = c && LINES[rule] && LINES[rule][c.result];
-    if (f) out.push(f(c.detail || {}));
+    const line = f ? f(c.detail || {}) : null;
+    if (line) out.push(line);
   }
   return out;
 }
