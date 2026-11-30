@@ -1,0 +1,104 @@
+{
+  "slug": "lagsta-pris-30-dagar",
+  "title": "Lägsta pris 30 dagar: så räknar ni rabatten",
+  "description": "Sänker ni ett pris ska ni visa lägsta priset från de senaste 30 dagarna och räkna rabatten från det. Exempel, undantag och checklista.",
+  "rules": ["UT-03"],
+  "published": "2026-11-30",
+  "updated": "2026-11-30",
+  "lead": "Sedan 1 september 2022 ska ni visa det lägsta pris ni har haft de senaste 30 dagarna när ni marknadsför en prissänkning. Rabatten i procent eller kronor ska räknas från just det priset.",
+  "sections": [
+    {
+      "heading": "När regeln gäller",
+      "body": [
+        "Regeln gäller så fort ni ger intryck av att ett pris är sänkt. Det kan vara ett överstruket pris, ett pris inom parentes eller en rabatt i procent eller kronor.",
+        "Ord som rea, kampanj, erbjudande, utförsäljning och slutförsäljning räknas också. Det gäller på produktsidan, i kategorilistan, i annonser, i varukorgen och i kassan."
+      ]
+    },
+    {
+      "heading": "Så räknar ni rabatten",
+      "body": [
+        "Det tidigare priset är det lägsta pris ni har tagit för produkten under de 30 dagarna före sänkningen. Procent och kronor ska räknas från det priset.",
+        "Exempel: En jacka kostar 1 000 kr. Under en kampanj 1–14 november kostar den 800 kr. Den 15 november går priset tillbaka till 1 000 kr.",
+        "Den 28 november sätter ni jackan till 700 kr. Lägsta priset de senaste 30 dagarna är 800 kr. Rabatten är alltså 100 kr, eller 12,5 procent.",
+        "Ni får inte stryka över 1 000 kr eller skriva ”30 % rabatt”. Det slog EU-domstolen fast i målet Aldi Süd 2024.",
+        "Sätter ni jackan till 800 kr i stället får ni inte kalla det en sänkning alls. Det nya priset får inte vara lika med eller högre än det tidigare lägsta priset."
+      ]
+    },
+    {
+      "heading": "Sänkningar i flera steg",
+      "body": [
+        "Har ni sänkt priset gradvis under perioden ska ni ange priset som gällde före den första sänkningen.",
+        "Exempel: En rea börjar på 1 000 kr. Priset sänks till 900 kr och sedan till 800 kr. Då är 1 000 kr det tidigare priset under hela rean."
+      ]
+    },
+    {
+      "heading": "Var och hur priset ska visas",
+      "list": [
+        "Visa det tidigare lägsta priset i omedelbar närhet till det nedsatta priset, i en storlek som är lätt att läsa.",
+        "Visa det varje gång ni presenterar priset som sänkt, även i varukorgen och kassan.",
+        "Ett överstruket pris eller ett pris inom parentes är tillåtet, men bara om det är det tidigare lägsta priset.",
+        "Kalla inte priset ”ordinarie pris”. Skriv till exempel ”Tidigare lägsta pris” eller ”30-dagarspris”.",
+        "Undvik fler jämförelsepriser, till exempel rekommenderat pris. Enligt Konsumentverket är de typiskt sett inte tillåtna, eftersom de tar fokus från det tidigare lägsta priset.",
+        "Använder ni automatiska rabatter i Google Shopping ska de följa samma regel. Kan ni inte garantera det ska ni inte använda funktionen."
+      ]
+    },
+    {
+      "heading": "Vad som inte krävs",
+      "list": [
+        "Ni behöver inte visa något tidigare pris när ni bara visar ett pris och inte påstår att det är sänkt.",
+        "”Köp två betala för en” och ”2 för 50 kr” är inte i sig prissänkningar enligt Konsumentverket.",
+        "Varor som snabbt blir sämre eller för gamla är undantagna, till exempel färsk mat och växter. Fryst mat, konserver, torr pasta och mjöl är inte undantagna.",
+        "Erbjudanden som är riktigt personliga kan vara undantagna, till exempel en födelsedagsrabatt. Det bedöms från fall till fall.",
+        "Ett klubbpris som alla kan få genom att bli medlemmar är inte personligt. Där gäller regeln."
+      ]
+    },
+    {
+      "heading": "Rean får inte pågå hur länge som helst",
+      "body": [
+        "En rea ska enligt marknadsföringslagen gälla en begränsad tid. Konsumentverket anser att en rea bör pågå några veckor och att reorna sammanlagt bör hålla sig kring två månader per år.",
+        "Efter en kampanj behöver ni vänta minst 30 dagar innan det högre priset kan användas som jämförelse igen."
+      ]
+    },
+    {
+      "heading": "Tjänster: ändring föreslagen från 1 mars 2027",
+      "body": [
+        "I dag gäller regeln både varor och tjänster. Regeringen föreslår i proposition 2026/27:14 att den bara ska gälla varor från 1 mars 2027.",
+        "Riksdagen har inte beslutat om förslaget när detta skrivs. Tills vidare gäller regeln även för tjänster.",
+        "Även efter en ändring får en prissänkning på en tjänst inte vara vilseledande enligt marknadsföringslagen."
+      ]
+    },
+    {
+      "heading": "Om ni gör fel",
+      "body": [
+        "Brister i prisinformationen bedöms enligt marknadsföringslagen. Konsumentverket har gett förelägganden till flera företag som visat fel tidigare lägsta pris eller haft prissänkningar för länge."
+      ]
+    },
+    {
+      "heading": "Checklista",
+      "list": [
+        "Varje sänkt pris visar det lägsta priset från de 30 dagarna före sänkningen.",
+        "Procent och kronor är räknade från det priset, inte från ett högre pris.",
+        "Det nya priset är lägre än det tidigare lägsta priset.",
+        "Ett överstruket pris är alltid det tidigare lägsta priset.",
+        "Texten säger ”Tidigare lägsta pris” eller ”30-dagarspris”, inte ”ordinarie pris”.",
+        "Priset syns nära det nedsatta priset på produktsida, i listor, annonser, varukorg och kassa.",
+        "Rean har ett slutdatum, och ni väntar 30 dagar innan ni jämför med ett högre pris igen.",
+        "Automatiska rabatter i annonsverktyg följer samma regel."
+      ]
+    },
+    {
+      "heading": "Kolla er egen sajt",
+      "body": [
+        "Den gratis kollen tittar på hur ni visar priser och rabatter. Med Bevakning sparar vi en egen prishistorik för produkter vi följer och jämför sänkta priser med lägsta priset de senaste 30 dagarna."
+      ]
+    }
+  ],
+  "sources": [
+    { "title": "Prisinformationslag (2004:347), 7 a och 12 §§", "url": "https://www.riksdagen.se/sv/dokument-lagar/dokument/svensk-forfattningssamling/prisinformationslag-2004347_sfs-2004-347" },
+    { "title": "Proposition 2026/27:14 Ändring i reglerna om information vid prissänkningar", "url": "https://www.regeringen.se/contentassets/3e174b01175b4d6c93b1c97b30ef56ad/andring-i-reglerna-om-information-vid-prissankningar-prop.-20262714.pdf" },
+    { "title": "Riksdagen: ärendet om proposition 2026/27:14", "url": "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/proposition/andring-i-reglerna-om-information-vid_he0314/" },
+    { "title": "Konsumentverket: Prissänkningar – regler för företag", "url": "https://www.konsumentverket.se/marknadsratt-foretag/prissankningar-regler-for-foretag/" },
+    { "title": "Konsumentverket: Frågor och svar – prissänkningar", "url": "https://www.konsumentverket.se/marknadsratt-foretag/fragor-och-svar-prissankningar/" },
+    { "title": "EU-domstolens dom i mål C-330/23 Aldi Süd", "url": "https://eur-lex.europa.eu/eli/C/2024/6621/oj" }
+  ]
+}
