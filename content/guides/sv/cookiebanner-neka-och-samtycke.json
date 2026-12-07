@@ -1,0 +1,137 @@
+{
+  "slug": "cookiebanner-neka-och-samtycke",
+  "title": "Cookiebannern: lätt att neka, ingen spårning före samtycke",
+  "description": "Kakor för statistik och reklam kräver samtycke. Neka ska vara lika lätt som godkänn, och inget får starta före valet. Krav och checklista.",
+  "rules": ["UT-10", "UT-21"],
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "lead": "Kakor och annan lagring i besökarens enhet som inte är nödvändig kräver samtycke först. Att neka ska vara lika lätt som att godkänna, och ingen spårning får starta innan besökaren har valt.",
+  "sections": [
+    {
+      "heading": "Vad lagen säger",
+      "body": [
+        "Regeln finns i 9 kap. 28 § lagen om elektronisk kommunikation. Uppgifter får bara lagras i eller hämtas från besökarens dator eller telefon om besökaren har fått information om ändamålet och samtycker.",
+        "Regeln gäller alla sådana uppgifter, inte bara kakor. EU-domstolen har slagit fast att det inte spelar någon roll om uppgifterna är personuppgifter.",
+        "Samtycke betyder samma sak som i dataskyddsförordningen (GDPR): en frivillig, specifik, informerad och otvetydig viljeyttring.",
+        "PTS har tillsyn över hur kakor lagras och läses. IMY har tillsyn över hur personuppgifterna sedan används, till exempel för analys och profilering."
+      ]
+    },
+    {
+      "heading": "När samtycke behövs",
+      "list": [
+        "Kakor för statistik kräver samtycke, till exempel för att se vilka sidor besökaren tittar på och vilka länkar som klickas.",
+        "Kakor för marknadsföring kräver samtycke, till exempel för riktad reklam.",
+        "Nödvändiga kakor kräver inget samtycke. Det är kakor som behövs för en tjänst som besökaren själv har bett om, till exempel varukorgen eller inloggningen.",
+        "Det avgörande är inte vad ni tycker är nödvändigt. Statistik räknas inte som nödvändigt, även om den är viktig för er."
+      ]
+    },
+    {
+      "heading": "Neka ska vara lika lätt som godkänn",
+      "list": [
+        "Det ska gå att neka i samma vy och samtidigt som det går att godkänna. Besökaren ska inte behöva klicka vidare för att säga nej.",
+        "Knapparna ska vara utformade på liknande sätt. Godkänn-knappen får inte vara lättare att klicka på.",
+        "Samtycket ska lämnas separat för varje ändamål, till exempel statistik och marknadsföring.",
+        "IMY kritiserade ATG i december 2024. Godkänn var en grön knapp och neka en grå textlänk. Enligt IMY verkade det inte finnas något annat val än att samtycka."
+      ]
+    },
+    {
+      "heading": "Ingen spårning före valet",
+      "body": [
+        "Innan besökaren har valt får bara nödvändiga kakor lagras. Det gäller också om besökaren stänger bannern eller inte gör något val alls.",
+        "Analysverktyg, annonspixlar och liknande skript ska alltså inte lagra eller läsa något i besökarens enhet förrän besökaren har sagt ja.",
+        "Säger besökaren nej ska samma sak gälla som före valet: bara nödvändiga kakor."
+      ]
+    },
+    {
+      "heading": "Det här räknas inte som samtycke",
+      "list": [
+        "Förkryssade rutor. Besökaren ska inte behöva avmarkera något för att neka.",
+        "Att besökaren fortsätter att använda sajten, eller tystnad och inaktivitet.",
+        "En knapp som bara säger ”Jag förstår”.",
+        "En kakvägg, där besökare som inte godkänner kakor stängs ute från sajten.",
+        "Att neka en tjänst, till exempel inloggning, för att besökaren säger nej till kakor för ett annat ändamål, till exempel marknadsföring."
+      ]
+    },
+    {
+      "heading": "Vad besökaren ska få veta",
+      "list": [
+        "Vilka ändamål kakorna har.",
+        "Vilka kakor ni använder och hur länge de sparas.",
+        "Om det är tredjepartskakor, alltså om uppgifterna delas med någon annan, till exempel för riktad reklam.",
+        "Vilken typ av uppgifter kakorna samlar in.",
+        "Att besökaren när som helst kan återkalla sitt samtycke."
+      ]
+    },
+    {
+      "heading": "Säg tydligt att samtycket går att återkalla",
+      "body": [
+        "Det räcker inte att skriva att besökaren kan ändra sina kakinställningar. IMY kritiserade Warner Music för just det i oktober 2024.",
+        "Skriv uttryckligen att besökaren när som helst kan återkalla sitt samtycke."
+      ]
+    },
+    {
+      "heading": "Återkalla ska vara lika lätt som att ge",
+      "body": [
+        "Det ska vara lika lätt att återkalla samtycket som att ge det. Det står i artikel 7.3 i GDPR.",
+        "I ATG-fallet räckte ett klick för att godkänna, men det krävdes flera steg för att återkalla. Det godtog inte IMY.",
+        "PTS föreslår en knapp eller ikon som syns på alla sidor, eller en länk i sidfoten till en sida om kakor. Besökaren ska inte behöva scrolla eller leta."
+      ]
+    },
+    {
+      "heading": "Vad som inte krävs",
+      "list": [
+        "Använder ni bara nödvändiga kakor behöver ni inte be om samtycke. Då behövs ingen samtyckesbanner.",
+        "Knapparna för att neka och godkänna behöver inte se exakt likadana ut. Enligt IMY ska de vara likvärdiga, så att besökaren inte vilseleds.",
+        "Det finns ingen allmän regel om färger och kontraster. IMY bedömer varje banner för sig.",
+        "GDPR kräver ingen viss teknisk lösning för att återkalla samtycket. Enligt IMY kan en ikon som alltid syns räcka."
+      ]
+    },
+    {
+      "heading": "Om ni gör fel",
+      "body": [
+        "PTS kan förelägga er att rätta till bristerna, och föreläggandet kan förenas med vite.",
+        "Den som med uppsåt eller av oaktsamhet lagrar eller hämtar uppgifter i strid med regeln kan dömas till böter. Ringa fall är inte brott.",
+        "IMY kan ingripa enligt GDPR när personuppgifter behandlas utan giltigt samtycke. ATG och Warner Music fick varsin reprimand.",
+        "PTS granskade kakor hos bland annat Swedbank och Tele2 under 2022 och 2023. Alla rättade sig efter PTS bedömning."
+      ]
+    },
+    {
+      "heading": "Förslag från EU: inte beslutat",
+      "body": [
+        "EU-kommissionen föreslog 19 november 2025 att flytta reglerna om kakor till GDPR, i det så kallade digitala omnibuspaketet.",
+        "Förslaget är inte beslutat. Ministerrådet antog sin förhandlingsposition 21 oktober 2026, och Europaparlamentet har ännu ingen position. Tills vidare gäller reglerna ovan."
+      ]
+    },
+    {
+      "heading": "Checklista",
+      "list": [
+        "Inga kakor för statistik eller marknadsföring sätts innan besökaren har valt.",
+        "Inga analys- eller annonsskript lagrar eller läser något före ett ja.",
+        "Knappen för att neka finns på första skärmen, i samma vy som knappen för att godkänna.",
+        "Neka och godkänn är likvärdiga i storlek, färg och kontrast.",
+        "Inga rutor är förkryssade, och varje ändamål har ett eget val.",
+        "Att stänga bannern eller fortsätta surfa räknas inte som ett ja.",
+        "Sajten fungerar även för den som nekar.",
+        "Bannern berättar om ändamål, tredje parter och lagringstid, och att samtycket går att återkalla.",
+        "Det finns en knapp, ikon eller sidfotslänk för att ändra valet, och den är lika lätt att använda som bannern."
+      ]
+    },
+    {
+      "heading": "Kolla er egen sajt",
+      "body": [
+        "Den gratis kollen öppnar er startsida utan att klicka i bannern. Vi ser om analys- och annonsverktyg startar eller sätter kakor före valet, och om det går att neka på första skärmen."
+      ]
+    }
+  ],
+  "sources": [
+    { "title": "Lag (2022:482) om elektronisk kommunikation, 1 kap. 8 §, 9 kap. 28 §, 11 kap. 6 § och 13 kap. 2 §", "url": "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2022482-om-elektronisk-kommunikation_sfs-2022-482/" },
+    { "title": "PTS: Kakor (cookies)", "url": "https://pts.se/internet-och-telefoni/kakor-cookies/" },
+    { "title": "PTS: Vägledande beslut gällande kakor", "url": "https://pts.se/internet-och-telefoni/kakor-cookies/vagledande-beslut/" },
+    { "title": "IMY: IMY riktar kritik mot företags kakbanners", "url": "https://www.imy.se/nyheter/imy-riktar-kritik-mot-foretags-kakbanners/" },
+    { "title": "IMY:s beslut om Aktiebolaget Trav och Galopp (IMY-2023-16453)", "url": "https://www.imy.se/globalassets/dokument/beslut/2025/tillsynsbeslut-aktiebolaget-trav-och-galopp.pdf" },
+    { "title": "IMY:s beslut om Warner Music Sweden AB (IMY-2023-16448)", "url": "https://www.imy.se/globalassets/dokument/beslut/2025/tillsynsbeslut-warner-music-sweden-ab.pdf" },
+    { "title": "Dataskyddsförordningen (EU) 2016/679, skäl 32, artikel 4.11 och 7.3", "url": "https://eur-lex.europa.eu/legal-content/SV/TXT/HTML/?uri=CELEX%3A32016R0679" },
+    { "title": "EU-domstolens dom i mål C-673/17 Planet49", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A62017CJ0673" },
+    { "title": "Europaparlamentet: Digital Omnibus Regulation Proposal (Legislative Train)", "url": "https://www.europarl.europa.eu/legislative-train/spotlight-JD26/file-digital-package" }
+  ]
+}
