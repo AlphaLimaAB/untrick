@@ -117,7 +117,8 @@ export function parseFindings(text, scanId = '') {
     found.set(rule, { rule, result, severity, saw: (cells[i + 3] || '').slice(0, 1500), fix: (cells[i + 4] || '').slice(0, 1000), evidence: (cells[i + 5] || '').slice(0, 300) });
   }
   if (!scanId && scans.size > 1) throw new Error(`The rows come from ${scans.size} scans (${[...scans].join(', ')}). Enter the scan ID to import one of them.`);
-  const findings = [...found.values()].sort((a, b) => a.rule.localeCompare(b.rule, 'en', { numeric: true }));
+  // UT rules first, then the DFA readiness items, each in number order.
+  const findings = [...found.values()].sort((a, b) => (a.rule.startsWith('DFA') - b.rule.startsWith('DFA')) || a.rule.localeCompare(b.rule, 'en', { numeric: true }));
   return { scanId: scanId || [...scans][0] || '', findings, skipped, defaulted };
 }
 
