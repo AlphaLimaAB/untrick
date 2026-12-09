@@ -24,7 +24,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}h1{font-size:26px;margin:8px 0 
 table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid #e6e4dc;text-align:left;vertical-align:top}
 th{font-weight:600;color:#555;background:#f3f2ec}.wrap{overflow-x:auto}a{color:#0b57d0}
 .b{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#eee}
-.b-new,.b-reopened,.b-high{background:#fde2df;color:#9b1c10}.b-open,.b-medium,.b-verifying,.b-scanning{background:#fff1c2;color:#7a5200}
+.b-new,.b-reopened,.b-high,.b-bounced{background:#fde2df;color:#9b1c10}.b-open,.b-medium,.b-verifying,.b-scanning{background:#fff1c2;color:#7a5200}
 .b-replied,.b-meeting,.b-pilot,.b-fixed,.b-active,.b-customer,.b-results-sent,.b-ok{background:#dff3e2;color:#14642a}.b-skip,.b-no-thanks,.b-do-not-contact,.b-accepted-risk,.b-low,.b-observation,.b-paused,.b-test{background:#e8eaf0;color:#333}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.card{background:#fff;border:1px solid #e6e4dc;border-radius:10px;padding:14px}
 .card b{display:block;font-size:26px}.muted{color:#666}.inline{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}
@@ -161,6 +161,7 @@ function prospectsPage(store) {
   const due = store.followupsDue();
   const groups = [
     ['Follow up today', due],
+    ['Bounced: needs a new email', all.filter((p) => p.status === 'Bounced')],
     ['To email', all.filter((p) => p.status === 'New' && p.draft)],
     ['Being checked', all.filter((p) => p.status === 'New' && !p.scanned)],
     ['Waiting for a reply', all.filter((p) => ['Contacted', 'Follow-up 1', 'Follow-up 2'].includes(p.status) && !due.includes(p))],
@@ -180,9 +181,13 @@ function prospectPage(store, p) {
   const stage = p.status === 'Contacted' ? 1 : p.status === 'Follow-up 1' ? 2 : 0;
   const fu = stage && p.subject ? followUp(stage, p.subject) : null;
   const next = { New: 'Contacted', Contacted: 'Follow-up 1', 'Follow-up 1': 'Follow-up 2' }[p.status];
+  const bounced = p.bounced ? p.bounced.split(' ') : [];
+  const canBounce = ['New', 'Contacted', 'Follow-up 1', 'Follow-up 2'].includes(p.status) && p.email;
   return page(p.host, `<h1>${h(p.company || p.host)} <span class="muted"><a href="${h(p.website)}" target="_blank" rel="noreferrer">${h(p.host)}</a></span></h1>
 <div class="grid"><div class="card"><b>${h(p.score ?? '–')}</b>instant-check score</div><div class="card"><b>${badge(p.status)}</b>status</div><div class="card"><b>${p.next_followup ? day(p.next_followup) : '–'}</b>next follow-up</div></div>
 ${p.scan_error ? `<p>${badge('High')} The check could not read the site (${h(p.scan_error)}).</p>` : ''}
+${p.status === 'Bounced' ? `<p>${badge('Bounced')} The mail to ${h(bounced[bounced.length - 1] || 'the address')} bounced. The Monday run looks for another address on their site. If you find one yourself, enter it under First email and save: the prospect goes back to New.</p>` : ''}
+${canBounce ? `<p>Did the mail to ${h(p.email)} bounce? ${form(`/prospects/${encodeURIComponent(p.id)}/status`, '<input type="hidden" name="status" value="Bounced"><button class="light">Mark Bounced</button>')} <span class="muted">Stops the follow-ups and sets the address aside, so it is not used again.</span></p>` : ''}
 <h2>What we saw</h2>${lines.length ? `<ul>${lines.map((l) => `<li>${h(l)}</li>`).join('')}</ul>` : '<p class="muted">Nothing to mention from the front page. Not worth an email now.</p>'}
 ${fu ? `<h2>Follow-up ${stage}</h2><pre>${h(fu.body)}</pre><p><a href="${h(mailto(p.email, fu.subject, fu.body))}">Open in mail</a> · then ${form(`/prospects/${encodeURIComponent(p.id)}/status`, `<input type="hidden" name="status" value="${h(next)}"><button class="light">Mark ${h(next)}</button>`)}</p>` : ''}
 ${p.draft ? `<h2>First email</h2>${form(`/prospects/${encodeURIComponent(p.id)}`, `<label>To <input name="email" type="email" value="${h(p.email)}" size="34"></label><label>Name <input name="name" value="${h(p.name)}"></label>
@@ -197,7 +202,7 @@ ${form(`/prospects/${encodeURIComponent(p.id)}/check`, `<label class="inline"><i
 <label>Reply received, Stockholm time <input type="datetime-local" name="received"> <span class="muted">Empty: now.</span></label>
 <button>Start free check</button>`, 'stack')}${p.email ? '' : '<p class="muted">No email address yet: add it above so the ownership check on the lead works.</p>'}`}
 <h2>Status</h2>${form(`/prospects/${encodeURIComponent(p.id)}/status`, `${sel('status', PROSPECT_STATUSES, p.status)}<button class="light">Save status</button> <span class="muted">"Do not contact" when they say no thanks to more mail.</span>`)}
-<p class="muted">Added ${day(p.added)}${p.source ? ' · found on ' + h(p.source) : ''}${p.contacted ? ' · first mail ' + day(p.contacted) : ''}</p>`);
+<p class="muted">Added ${day(p.added)}${p.source ? ' · found on ' + h(p.source) : ''}${p.contacted ? ' · first mail ' + day(p.contacted) : ''}${bounced.length ? ' · bounced: ' + h(bounced.join(', ')) : ''}</p>`);
 }
 
 function readBody(req) {
