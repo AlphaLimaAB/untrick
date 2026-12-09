@@ -5,7 +5,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { day, when, leadDeadline, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor, stockholmToIso } from './store.mjs';
+import { day, when, leadDeadline, parseFindings, scoreFindings, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor, stockholmToIso } from './store.mjs';
 import { findingLines, followUp } from './prospect-mail.mjs';
 import { monthlySummary } from './summary.mjs';
 
@@ -24,7 +24,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}h1{font-size:26px;margin:8px 0 
 table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid #e6e4dc;text-align:left;vertical-align:top}
 th{font-weight:600;color:#555;background:#f3f2ec}.wrap{overflow-x:auto}a{color:#0b57d0}
 .b{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#eee}
-.b-new,.b-reopened,.b-high,.b-bounced{background:#fde2df;color:#9b1c10}.b-open,.b-medium,.b-verifying,.b-scanning{background:#fff1c2;color:#7a5200}
+.b-new,.b-reopened,.b-high,.b-fail,.b-bounced{background:#fde2df;color:#9b1c10}.b-pass{background:#dff3e2;color:#14642a}.b-readiness{background:#e3ecfb;color:#1d3f7a}.b-open,.b-medium,.b-verifying,.b-scanning{background:#fff1c2;color:#7a5200}
 .b-replied,.b-meeting,.b-pilot,.b-fixed,.b-active,.b-customer,.b-results-sent,.b-ok{background:#dff3e2;color:#14642a}.b-skip,.b-no-thanks,.b-do-not-contact,.b-accepted-risk,.b-low,.b-observation,.b-paused,.b-test{background:#e8eaf0;color:#333}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.card{background:#fff;border:1px solid #e6e4dc;border-radius:10px;padding:14px}
 .card b{display:block;font-size:26px}.muted{color:#666}.inline{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}
@@ -64,12 +64,15 @@ function alertsHtml(store, days = 7) {
 
 function leadsTable(leads) {
   if (!leads.length) return '<p class="muted">No leads yet. They arrive here from the website form.</p>';
-  return `<div class="wrap"><table><tr><th>Received</th><th>Type</th><th>Website</th><th>Email</th><th>Extras</th><th>Due (Stockholm)</th><th>Status</th></tr>${leads.map((l) => {
+  return `<div class="wrap"><table><tr><th>Received</th><th>Type</th><th>Website</th><th>Email</th><th>Extras</th><th>Due (Stockholm)</th><th>Results</th><th>Status</th></tr>${leads.map((l) => {
     const dl = leadDeadline(l);
     const late = dl && Date.parse(dl.at) < Date.now();
+    let sc = null;
+    try { sc = l.findings ? scoreFindings(JSON.parse(l.findings)) : null; } catch (e) { /* unreadable findings: no score shown */ }
+    const results = sc ? `${h(sc.overall ?? '–')}/100<div class="muted">${['High', 'Medium', 'Low'].map((k) => `${sc.counts[k]} ${k.toLowerCase()}`).join(', ')}</div>` : '';
     return `<tr><td><a href="/leads/${encodeURIComponent(l.id)}">${h(when(l.received))}</a></td><td>${l.kind === 'contact' ? 'Contact' + (l.topic ? ': ' + h(l.topic) : '') : l.prospect_id ? 'Free check (outreach)' : 'Free check'}</td>
 <td>${h(l.website)}</td><td>${h(l.email)}</td><td>${[l.checkout ? 'checkout' : '', l.test_order ? 'test order ' + l.test_order : l.testorder ? 'test order' : '', l.language].filter(Boolean).map(h).join(', ')}</td>
-<td>${dl ? `${late ? badge('High') + ' ' : ''}${h(dl.label)}: ${h(when(dl.at))}` : `<span class="muted">${h(when(l.due))}</span>`}</td><td>${badge(l.status)}</td></tr>`;
+<td>${dl ? `${late ? badge('High') + ' ' : ''}${h(dl.label)}: ${h(when(dl.at))}` : `<span class="muted">${h(when(l.due))}</span>`}</td><td>${results}</td><td>${badge(l.status)}</td></tr>`;
   }).join('')}</table></div>`;
 }
 
@@ -99,6 +102,19 @@ function sitesTable(store, sites, latest) {
 function leadPage(store, l) {
   const rows = [['Received', when(l.received)], ['Type', l.kind === 'contact' ? 'Contact message' : l.prospect_id ? 'Free check (reply to outreach)' : 'Free check'], ['Website', l.website], ['Email', l.email],
     ['Language', l.language], ['Checkout permission', l.checkout ? 'Yes' : 'No'], ['Test order offered', l.testorder ? 'Yes' : 'No'], ['Topic', l.topic], ['Results due', when(l.due)]];
+  if (l.results_sent) rows.push(['Results sent', when(l.results_sent)]);
+  const findings = store.leadFindings(l.id);
+  const sc = findings.length ? scoreFindings(findings) : null;
+  const results = l.kind !== 'check' ? '' : `<h2>Results</h2>${sc ? `<div class="grid"><div class="card"><b>${h(sc.overall ?? '–')}</b>Untrick score</div>
+${['High', 'Medium', 'Low', 'Not checked'].map((k) => `<div class="card"><b>${sc.counts[k]}</b>${h(k.toLowerCase())}</div>`).join('')}<div class="card"><b>${sc.counts.Passed}</b>passed</div></div>
+<p class="muted">Scan ${h(l.scan_id || '–')} · ${findings.length} rules · failed: ${h(sc.failed.join(', ') || 'none')}</p>
+<div class="wrap"><table><tr><th>Area</th><th>Score</th><th>Checks counted</th></tr>${sc.areas.map((a) => `<tr><td>${h(a.name)}</td><td>${h(a.score ?? '–')}</td><td>${h(a.counted.join(', '))}</td></tr>`).join('')}</table></div>
+<h2>Findings from the free check</h2><div class="wrap"><table><tr><th>Rule</th><th>Result</th><th>Severity</th><th>What we saw</th></tr>${findings.map((f) =>
+  `<tr><td>${h(f.rule)}<div class="muted">${h(RULES[f.rule] ? RULES[f.rule].title : '')}</div></td><td>${badge(f.result)}</td><td>${f.severity ? badge(f.severity) : ''}</td><td>${h(f.saw)}${f.fix ? `<div class="muted">Fix: ${h(f.fix)}</div>` : ''}</td></tr>`).join('')}</table></div>`
+    : '<p class="muted">No findings saved yet. Paste them from the tracker below.</p>'}
+<h2>${sc ? 'Import the findings again' : 'Import the findings'}</h2>${form(`/leads/${encodeURIComponent(l.id)}/findings`, `<label>Scan ID in the tracker <input name="scan" value="${h(l.scan_id)}" placeholder="S-20261209-01"></label>
+<label>Rows from the tracker's Findings sheet <textarea name="rows" rows="8" placeholder="Select the rows for this scan in the Findings sheet, copy and paste them here." required></textarea></label>
+<button>Import findings</button><span class="muted">Replaces what is saved. The header row may come along; rows from other scans are left out when the scan ID is filled in.</span>`, 'stack')}`;
   const addendumLate = l.addendum_due && !l.addendum_sent && Date.parse(l.addendum_due) < Date.now();
   const testOrder = l.kind !== 'check' ? '' : `<h2>Test order and addendum</h2>${l.test_order ? `<table>
 <tr><th>Order number</th><td>${h(l.test_order)}</td></tr><tr><th>Received</th><td>${h(when(l.test_order_at))}</td></tr>
@@ -116,6 +132,7 @@ ${l.prospect_id ? `<tr><th>From outreach</th><td><a href="/prospects/${encodeURI
 ${l.message ? `<h2>Message</h2><pre>${h(l.message)}</pre>` : ''}
 <h2>Update</h2>${form(`/leads/${encodeURIComponent(l.id)}`, `<label>Status ${sel('status', LEAD_STATUSES, l.status)}</label>
 <label>Results link <input name="results_link" value="${h(l.results_link)}" size="40"></label><label>Notes <textarea name="notes" rows="3">${h(l.notes)}</textarea></label><button>Save</button>`, 'stack')}
+${results}
 ${testOrder}
 ${l.kind === 'check' && !l.site_id ? `<h2>Customer</h2>${form(`/leads/${encodeURIComponent(l.id)}/customer`, `<button class="light">Make this a customer</button> <span class="muted">Adds the site (status Onboarding) and runs a baseline scan.</span>`)}` : ''}
 ${l.site_id ? `<p>Customer: <a href="/sites/${h(l.site_id)}">${h(l.site_id)}</a></p>` : ''}`);
@@ -216,7 +233,8 @@ ${form(`/prospects/${encodeURIComponent(p.id)}/check`, `<label class="inline"><i
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 40000) { reject(new Error('too large')); req.destroy(); } });
+    // Room for a pasted set of findings from the tracker (about 30 rows with long texts, URL-encoded).
+    req.on('data', (c) => { raw += c; if (raw.length > 300000) { reject(new Error('too large')); req.destroy(); } });
     req.on('end', () => resolve(Object.fromEntries(new URLSearchParams(raw))));
     req.on('error', reject);
   });
@@ -245,6 +263,15 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
         if (parts[0] === 'leads' && parts[1] && parts.length === 2) {
           store.setLead(parts[1], { status: f.status, results_link: f.results_link || '', notes: f.notes || '' });
           return redirect(`/leads/${encodeURIComponent(parts[1])}`);
+        }
+        if (parts[0] === 'leads' && parts[2] === 'findings') {
+          if (!store.lead(parts[1])) return send(404, 'No such lead', 'text/plain');
+          const r = parseFindings(f.rows, String(f.scan || '').trim());
+          if (!r.findings.length) return send(400, page('Nothing imported', `<h1>Nothing imported</h1><p>No rows with a rule ID (UT-01, DFA-02 …) and a result were found${f.scan ? ` for scan ${h(f.scan)}` : ''}.</p><p><a href="/leads/${encodeURIComponent(parts[1])}">Back</a></p>`));
+          store.setLeadFindings(parts[1], { scanId: r.scanId, findings: r.findings });
+          const notes = [r.skipped ? `${r.skipped} rows skipped (no rule ID or result)` : '', r.defaulted ? `${r.defaulted} failed rules had no severity and were saved as Medium` : ''].filter(Boolean);
+          if (!notes.length) return redirect(`/leads/${encodeURIComponent(parts[1])}`);
+          return send(200, page('Imported', `<h1>Imported ${r.findings.length} rules</h1><p>${h(notes.join('. '))}.</p><p><a href="/leads/${encodeURIComponent(parts[1])}">Back to the lead</a></p>`));
         }
         if (parts[0] === 'leads' && parts[2] === 'testorder') {
           const received = f.received ? stockholmToIso(f.received) : null;
