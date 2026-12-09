@@ -75,6 +75,11 @@ export const AREAS = [
 ];
 export const RESULTS = ['Pass', 'Fail', 'Observation', 'Not checked', 'Not applicable', 'Readiness'];
 
+// Where a free-check finding goes in the register when the shop becomes a customer. Rules the scheduled scans
+// check in the same way go to the same place, so a later scan can confirm the fix (or the problem) by itself.
+// The rest go under "Free check" and are closed by hand after a manual check.
+export const FREE_CHECK_PLACES = { 'UT-10': AUTO_WHERE, 'UT-13': AUTO_WHERE, 'UT-21': AUTO_WHERE, 'UT-19': 'Product pages', 'UT-22': 'Terms pages' };
+
 // Tab-separated text as copied from a spreadsheet. A cell with line breaks, tabs or quotes comes in quotes.
 export function parseTsv(text) {
   const rows = [];
@@ -586,12 +591,35 @@ export function openStore(dir) {
     },
 
     // A result Anton or the agent recorded by hand (checkout, terms, product pages and so on).
-    recordManual({ siteId, rule, place, result, severity, latest, evidence }) {
+    recordManual({ siteId, rule, place, result, severity, latest, evidence, source = 'Manual scan', at = null }) {
       if (!site(siteId)) throw new Error(`no site ${siteId}`);
       const outcome = { pass: 'pass', fail: 'fail', observation: 'fail', unknown: 'unknown' }[result];
       if (!outcome) throw new Error('result must be pass, fail, observation or unknown');
       if (outcome === 'fail' && !SEVERITIES.includes(severity || (result === 'observation' ? 'Observation' : ''))) throw new Error(`severity must be one of ${SEVERITIES.join(', ')}`);
-      return apply({ siteId, rule, place, outcome, severity: severity || 'Observation', latest: latest || '', evidence, source: 'Manual scan', at: new Date().toISOString() });
+      return apply({ siteId, rule, place, outcome, severity: severity || 'Observation', latest: latest || '', evidence, source, at: at || new Date().toISOString() });
+    },
+
+    // A free-check lead becomes a customer: the site is added (Onboarding, baseline scan within a minute) and the
+    // free check's failures and observations go into the register, so the monthly results start from them.
+    leadToCustomer(leadId, { company = '' } = {}) {
+      const l = this.lead(leadId);
+      if (!l || !l.website) throw new Error('no such lead');
+      if (l.site_id) return { siteId: l.site_id, carried: 0, already: true };
+      const url = /^https?:/i.test(l.website) ? l.website : 'https://' + l.website;
+      const id = siteIdFor(new URL(url).hostname);
+      const p = l.prospect_id ? this.prospect(l.prospect_id) : null;
+      if (!site(id)) this.addSite({ id, url, company: company || (p && p.company) || '' });
+      let carried = 0;
+      for (const f of this.leadFindings(l.id)) {
+        if (!['Fail', 'Observation'].includes(f.result) || !/^UT-\d\d$/.test(f.rule)) continue;
+        const status = this.recordManual({ siteId: id, rule: f.rule, place: FREE_CHECK_PLACES[f.rule] || 'Free check',
+          result: f.result === 'Fail' ? 'fail' : 'observation', severity: f.result === 'Fail' ? f.severity || 'Medium' : 'Observation',
+          latest: f.saw, evidence: l.results_link || (l.scan_id ? `Free check ${l.scan_id}` : null), source: 'Free check', at: l.results_sent || l.received });
+        if (status) carried++;
+      }
+      this.setLead(l.id, { status: 'Customer', site_id: id });
+      if (p && p.status !== 'Customer') this.setProspect(p.id, { status: 'Customer' });
+      return { siteId: id, carried, already: false };
     },
 
     setFinding({ siteId, rule, place, field, value }) {

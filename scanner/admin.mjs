@@ -30,6 +30,8 @@ const HELP = `Untrick customer mode
   lead <id> testorder <number> [--received "YYYY-MM-DD HH:MM"]
                                         The shop's test order number: the addendum (UT-02) is due in 24 hours
   lead <id> addendum sent               The addendum went out
+  lead <id> customer [--company NAME]   Make the lead a customer (Onboarding, baseline scan) and bring the free
+                                        check's failures and observations into the findings register
   prospects                             Prospects and their status
   prospects bounced                     Prospects whose mail bounced, with every address that bounced
   prospect add <website> [--company C] [--email E] [--name N] [--source S]
@@ -207,7 +209,15 @@ switch (cmd) {
     break;
   }
   case 'lead': {
-    need(3, 'lead <id> <status|results|notes|testorder|addendum> <value>');
+    if (args[1] === 'customer') {
+      if (!store.lead(args[0])) fail(`No lead "${args[0]}".`);
+      const r = store.leadToCustomer(args[0], { company: flags.company || '' });
+      if (r.already) fail(`${args[0]} is already the customer ${r.siteId}.`);
+      console.log(`${args[0]} is now the customer ${r.siteId} (Onboarding; baseline scan within a minute). ${r.carried} findings from the free check are in the register.`);
+      console.log(`Weekly scans start when you run: node admin.mjs set ${r.siteId} status Active`);
+      break;
+    }
+    need(3, 'lead <id> <status|results|notes|testorder|addendum|customer> <value>');
     if (!store.lead(args[0])) fail(`No lead "${args[0]}".`);
     if (args[1] === 'testorder') {
       const received = flags.received ? stockholmToIso(flags.received) : null;
