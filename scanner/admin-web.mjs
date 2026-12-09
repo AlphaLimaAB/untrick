@@ -5,7 +5,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { day, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor } from './store.mjs';
+import { day, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor, stockholmToIso } from './store.mjs';
 import { findingLines, followUp } from './prospect-mail.mjs';
 import { monthlySummary } from './summary.mjs';
 
@@ -66,7 +66,7 @@ function leadsTable(leads) {
   if (!leads.length) return '<p class="muted">No leads yet. They arrive here from the website form.</p>';
   return `<div class="wrap"><table><tr><th>Received</th><th>Type</th><th>Website</th><th>Email</th><th>Extras</th><th>Due</th><th>Status</th></tr>${leads.map((l) => {
     const late = l.due && l.status === 'New' && Date.parse(l.due) < Date.now();
-    return `<tr><td><a href="/leads/${encodeURIComponent(l.id)}">${h(l.received.slice(0, 16).replace('T', ' '))}</a></td><td>${l.kind === 'contact' ? 'Contact' + (l.topic ? ': ' + h(l.topic) : '') : 'Free check'}</td>
+    return `<tr><td><a href="/leads/${encodeURIComponent(l.id)}">${h(l.received.slice(0, 16).replace('T', ' '))}</a></td><td>${l.kind === 'contact' ? 'Contact' + (l.topic ? ': ' + h(l.topic) : '') : l.prospect_id ? 'Free check (outreach)' : 'Free check'}</td>
 <td>${h(l.website)}</td><td>${h(l.email)}</td><td>${[l.checkout ? 'checkout' : '', l.testorder ? 'test order' : '', l.language].filter(Boolean).map(h).join(', ')}</td>
 <td>${late ? badge('High') + ' ' : ''}${h(l.due ? l.due.slice(0, 16).replace('T', ' ') : '')}</td><td>${badge(l.status)}</td></tr>`;
   }).join('')}</table></div>`;
@@ -97,14 +97,15 @@ function sitesTable(store, sites, latest) {
 }
 
 function leadPage(store, l) {
-  const rows = [['Received', l.received.slice(0, 16).replace('T', ' ')], ['Type', l.kind === 'contact' ? 'Contact message' : 'Free check'], ['Website', l.website], ['Email', l.email],
+  const rows = [['Received', l.received.slice(0, 16).replace('T', ' ')], ['Type', l.kind === 'contact' ? 'Contact message' : l.prospect_id ? 'Free check (reply to outreach)' : 'Free check'], ['Website', l.website], ['Email', l.email],
     ['Language', l.language], ['Checkout permission', l.checkout ? 'Yes' : 'No'], ['Test order', l.testorder ? 'Yes' : 'No'], ['Topic', l.topic], ['Due', l.due ? l.due.slice(0, 16).replace('T', ' ') : '']];
   const domain = (l.email.split('@')[1] || '').toLowerCase();
   const host = (() => { try { return new URL(/^https?:/.test(l.website) ? l.website : 'https://' + l.website).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })();
   const owner = domain && host && (domain === host || host.endsWith('.' + domain) || domain.endsWith('.' + host));
   return page('Lead', `<h1>${h(l.website || l.email)}</h1>
 <table>${rows.filter(([, v]) => v !== '').map(([k, v]) => `<tr><th>${h(k)}</th><td>${h(v)}</td></tr>`).join('')}
-${l.kind === 'check' ? `<tr><th>Ownership</th><td>${owner ? badge('OK') + ' email domain matches the website' : badge('Medium') + ' email domain does not match: confirm before sending results'}</td></tr>` : ''}</table>
+${l.kind === 'check' ? `<tr><th>Ownership</th><td>${owner ? badge('OK') + ' email domain matches the website' : badge('Medium') + ' email domain does not match: confirm before sending results'}</td></tr>` : ''}
+${l.prospect_id ? `<tr><th>From outreach</th><td><a href="/prospects/${encodeURIComponent(l.prospect_id)}">prospect page</a></td></tr>` : ''}</table>
 ${l.message ? `<h2>Message</h2><pre>${h(l.message)}</pre>` : ''}
 <h2>Update</h2>${form(`/leads/${encodeURIComponent(l.id)}`, `<label>Status ${sel('status', LEAD_STATUSES, l.status)}</label>
 <label>Results link <input name="results_link" value="${h(l.results_link)}" size="40"></label><label>Notes <textarea name="notes" rows="3">${h(l.notes)}</textarea></label><button>Save</button>`, 'stack')}
@@ -187,6 +188,14 @@ ${fu ? `<h2>Follow-up ${stage}</h2><pre>${h(fu.body)}</pre><p><a href="${h(mailt
 ${p.draft ? `<h2>First email</h2>${form(`/prospects/${encodeURIComponent(p.id)}`, `<label>To <input name="email" type="email" value="${h(p.email)}" size="34"></label><label>Name <input name="name" value="${h(p.name)}"></label>
 <label>Subject <input name="subject" value="${h(p.subject)}" size="40"></label><label>Text <textarea name="draft" rows="18">${h(p.draft)}</textarea></label><label>Notes <textarea name="notes" rows="2">${h(p.notes)}</textarea></label><button>Save</button>`, 'stack')}
 <p>${p.email ? `<a href="${h(mailto(p.email, p.subject, p.draft))}">Open in mail</a>` : '<span class="muted">Add an email address first.</span>'}${p.status === 'New' ? ` · then ${form(`/prospects/${encodeURIComponent(p.id)}/status`, '<input type="hidden" name="status" value="Contacted"><button class="light">Mark Contacted</button>')}` : ''}</p>` : ''}
+<h2>Free check</h2>${p.lead_id
+    ? `<p>Started: <a href="/leads/${encodeURIComponent(p.lead_id)}">the free check under Leads</a>. Results, test order and the customer step are handled there.</p>`
+    : `<p class="muted">When the shop replies and wants the full check, start it here. It moves to Leads with a 24-hour deadline counted from the reply, like a request from the website.</p>
+${form(`/prospects/${encodeURIComponent(p.id)}/check`, `<label class="inline"><input type="checkbox" name="checkout" value="1"> They gave checkout permission</label>
+<label class="inline"><input type="checkbox" name="testorder" value="1"> They will place a test order</label>
+<label>Language of the results ${sel('language', ['sv', 'en'], 'sv')}</label>
+<label>Reply received, Stockholm time <input type="datetime-local" name="received"> <span class="muted">Empty: now.</span></label>
+<button>Start free check</button>`, 'stack')}${p.email ? '' : '<p class="muted">No email address yet: add it above so the ownership check on the lead works.</p>'}`}
 <h2>Status</h2>${form(`/prospects/${encodeURIComponent(p.id)}/status`, `${sel('status', PROSPECT_STATUSES, p.status)}<button class="light">Save status</button> <span class="muted">"Do not contact" when they say no thanks to more mail.</span>`)}
 <p class="muted">Added ${day(p.added)}${p.source ? ' · found on ' + h(p.source) : ''}${p.contacted ? ' · first mail ' + day(p.contacted) : ''}</p>`);
 }
@@ -237,6 +246,12 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
           if (!String(f.website || '').trim()) return send(400, 'Website missing', 'text/plain');
           const r = store.addProspect({ website: f.website.trim(), company: f.company || '', email: f.email || '', name: f.name || '', source: f.source || '' });
           return r.added ? redirect(`/prospects/${encodeURIComponent(r.id)}`) : send(200, page('Not added', `<h1>Not added</h1><p>${h(r.reason)}.</p><p><a href="/prospects">Back</a></p>`));
+        }
+        if (parts[0] === 'prospects' && parts[2] === 'check') {
+          const received = f.received ? stockholmToIso(f.received) : null;
+          if (f.received && !received) return send(400, 'Reply time not understood: use the date and time picker.', 'text/plain');
+          const leadId = store.startCheckFromProspect(parts[1], { checkout: f.checkout === '1', testorder: f.testorder === '1', language: f.language, received });
+          return redirect(`/leads/${encodeURIComponent(leadId)}`);
         }
         if (parts[0] === 'prospects' && parts[2] === 'status') {
           store.setProspect(parts[1], { status: f.status });

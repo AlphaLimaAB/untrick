@@ -3,7 +3,7 @@
 // Commands are listed by `node admin.mjs help`.
 import { mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { dataDir, openStore, day, siteIdFor, RULES, OPEN } from './store.mjs';
+import { dataDir, openStore, day, siteIdFor, stockholmToIso, RULES, OPEN } from './store.mjs';
 import { monthlySummary } from './summary.mjs';
 
 const HELP = `Untrick customer mode
@@ -30,6 +30,9 @@ const HELP = `Untrick customer mode
   prospects                             Prospects and their status
   prospect add <website> [--company C] [--email E] [--name N] [--source S]
                                         Add a shop to email; it is checked within minutes and gets a draft
+  prospect check <id|host> [--checkout] [--testorder] [--lang sv|en] [--received "YYYY-MM-DD HH:MM"]
+                                        The shop replied and wants the full free check: make it a lead with
+                                        a 24-hour deadline from the reply (Stockholm time; default now)
   backup                                Consistent copy of the database to data/backup/ (keeps 30)
 
 Markets (for the monthly enforcement watch) are detected from the site at each scan.
@@ -207,7 +210,17 @@ switch (cmd) {
     break;
   }
   case 'prospect': {
-    if (args[0] !== 'add' || !args[1]) fail('Usage: prospect add <website> [--company C] [--email E] [--name N] [--source S]');
+    if (args[0] === 'check' && args[1]) {
+      const p = store.prospect(args[1]) || store.prospects().find((x) => x.host === args[1].toLowerCase().replace(/^www\./, ''));
+      if (!p) fail(`No prospect "${args[1]}". Run: node admin.mjs prospects`);
+      const received = flags.received ? stockholmToIso(flags.received) : null;
+      if (flags.received && !received) fail('--received must look like "2026-12-09 19:10" (Stockholm time)');
+      const id = store.startCheckFromProspect(p.id, { checkout: !!flags.checkout, testorder: !!flags.testorder, language: flags.lang || 'sv', received });
+      const l = store.lead(id);
+      console.log(`${p.host}: free check ${id}, results due ${l.due.slice(0, 16).replace('T', ' ')}Z. Prospect status: ${store.prospect(p.id).status}.`);
+      break;
+    }
+    if (args[0] !== 'add' || !args[1]) fail('Usage: prospect add <website> [--company C] [--email E] [--name N] [--source S]\n       prospect check <id|host> [--checkout] [--testorder] [--lang sv|en] [--received "YYYY-MM-DD HH:MM"]');
     const r = store.addProspect({ website: args[1], company: flags.company || '', email: flags.email || '', name: flags.name || '', source: flags.source || '' });
     console.log(r.added ? `Added ${r.id}` : `Not added: ${r.reason}`);
     break;

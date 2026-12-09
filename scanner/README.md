@@ -80,6 +80,9 @@ LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud 
   signed webhook `/scan/hook` can be used instead (`FORMINIT_SECRET` in `/etc/untrick-scanner.env`).
   Either way only what the work needs is stored: website, email, language, checkout permission, test order, topic and
   message. IP address, browser and location are dropped. Email and message are removed after 12 months.
+- **Free checks from outreach.** When a prospect replies and wants the full check, press **Start free check** on
+  the prospect page (or `ut prospect check <host> --checkout --received "2026-12-09 19:10"`). It becomes a lead
+  like a website request, with the 24-hour deadline counted from the reply, and the prospect moves to Replied.
 
 ## Deploy or update (on the Pi)
 
