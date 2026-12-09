@@ -5,7 +5,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { day, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor, stockholmToIso } from './store.mjs';
+import { day, when, leadDeadline, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor, stockholmToIso } from './store.mjs';
 import { findingLines, followUp } from './prospect-mail.mjs';
 import { monthlySummary } from './summary.mjs';
 
@@ -64,18 +64,18 @@ function alertsHtml(store, days = 7) {
 
 function leadsTable(leads) {
   if (!leads.length) return '<p class="muted">No leads yet. They arrive here from the website form.</p>';
-  return `<div class="wrap"><table><tr><th>Received</th><th>Type</th><th>Website</th><th>Email</th><th>Extras</th><th>Due</th><th>Status</th></tr>${leads.map((l) => {
-    const late = l.due && l.status === 'New' && Date.parse(l.due) < Date.now();
-    return `<tr><td><a href="/leads/${encodeURIComponent(l.id)}">${h(l.received.slice(0, 16).replace('T', ' '))}</a></td><td>${l.kind === 'contact' ? 'Contact' + (l.topic ? ': ' + h(l.topic) : '') : l.prospect_id ? 'Free check (outreach)' : 'Free check'}</td>
-<td>${h(l.website)}</td><td>${h(l.email)}</td><td>${[l.checkout ? 'checkout' : '', l.testorder ? 'test order' : '', l.language].filter(Boolean).map(h).join(', ')}</td>
-<td>${late ? badge('High') + ' ' : ''}${h(l.due ? l.due.slice(0, 16).replace('T', ' ') : '')}</td><td>${badge(l.status)}</td></tr>`;
+  return `<div class="wrap"><table><tr><th>Received</th><th>Type</th><th>Website</th><th>Email</th><th>Extras</th><th>Due (Stockholm)</th><th>Status</th></tr>${leads.map((l) => {
+    const dl = leadDeadline(l);
+    const late = dl && Date.parse(dl.at) < Date.now();
+    return `<tr><td><a href="/leads/${encodeURIComponent(l.id)}">${h(when(l.received))}</a></td><td>${l.kind === 'contact' ? 'Contact' + (l.topic ? ': ' + h(l.topic) : '') : l.prospect_id ? 'Free check (outreach)' : 'Free check'}</td>
+<td>${h(l.website)}</td><td>${h(l.email)}</td><td>${[l.checkout ? 'checkout' : '', l.test_order ? 'test order ' + l.test_order : l.testorder ? 'test order' : '', l.language].filter(Boolean).map(h).join(', ')}</td>
+<td>${dl ? `${late ? badge('High') + ' ' : ''}${h(dl.label)}: ${h(when(dl.at))}` : `<span class="muted">${h(when(l.due))}</span>`}</td><td>${badge(l.status)}</td></tr>`;
   }).join('')}</table></div>`;
 }
 
 function overview(store) {
   const sites = store.sites();
-  const leads = store.leads(500);
-  const open = leads.filter((l) => ['New', 'Verifying', 'Scanning'].includes(l.status));
+  const open = store.leadsToDo();
   const reg = store.register(null);
   const latest = (id) => (store.lastScans(id, 5).find((x) => x.status === 'done') || {}).score ?? '–';
   return page('Overview', `<h1>Overview</h1>
@@ -97,8 +97,15 @@ function sitesTable(store, sites, latest) {
 }
 
 function leadPage(store, l) {
-  const rows = [['Received', l.received.slice(0, 16).replace('T', ' ')], ['Type', l.kind === 'contact' ? 'Contact message' : l.prospect_id ? 'Free check (reply to outreach)' : 'Free check'], ['Website', l.website], ['Email', l.email],
-    ['Language', l.language], ['Checkout permission', l.checkout ? 'Yes' : 'No'], ['Test order', l.testorder ? 'Yes' : 'No'], ['Topic', l.topic], ['Due', l.due ? l.due.slice(0, 16).replace('T', ' ') : '']];
+  const rows = [['Received', when(l.received)], ['Type', l.kind === 'contact' ? 'Contact message' : l.prospect_id ? 'Free check (reply to outreach)' : 'Free check'], ['Website', l.website], ['Email', l.email],
+    ['Language', l.language], ['Checkout permission', l.checkout ? 'Yes' : 'No'], ['Test order offered', l.testorder ? 'Yes' : 'No'], ['Topic', l.topic], ['Results due', when(l.due)]];
+  const addendumLate = l.addendum_due && !l.addendum_sent && Date.parse(l.addendum_due) < Date.now();
+  const testOrder = l.kind !== 'check' ? '' : `<h2>Test order and addendum</h2>${l.test_order ? `<table>
+<tr><th>Order number</th><td>${h(l.test_order)}</td></tr><tr><th>Received</th><td>${h(when(l.test_order_at))}</td></tr>
+<tr><th>Addendum due</th><td>${addendumLate ? badge('High') + ' ' : ''}${h(when(l.addendum_due))}</td></tr>
+<tr><th>Addendum sent</th><td>${l.addendum_sent ? h(when(l.addendum_sent)) : form(`/leads/${encodeURIComponent(l.id)}/addendum`, '<button class="light">Mark addendum sent</button>')}</td></tr></table>
+<p class="muted">Wrong number? Save a new one below; the deadline counts from the new time.</p>` : '<p class="muted">When the shop replies with its test order number, save it here: the withdrawal check (UT-02) is then due as an addendum within 24 hours.</p>'}
+${form(`/leads/${encodeURIComponent(l.id)}/testorder`, `<label>Order number <input name="number" required></label><label>Received, Stockholm time <input type="datetime-local" name="received"> <span class="muted">Empty: now.</span></label><button>Save: addendum due in 24 hours</button>`, 'stack')}`;
   const domain = (l.email.split('@')[1] || '').toLowerCase();
   const host = (() => { try { return new URL(/^https?:/.test(l.website) ? l.website : 'https://' + l.website).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })();
   const owner = domain && host && (domain === host || host.endsWith('.' + domain) || domain.endsWith('.' + host));
@@ -109,6 +116,7 @@ ${l.prospect_id ? `<tr><th>From outreach</th><td><a href="/prospects/${encodeURI
 ${l.message ? `<h2>Message</h2><pre>${h(l.message)}</pre>` : ''}
 <h2>Update</h2>${form(`/leads/${encodeURIComponent(l.id)}`, `<label>Status ${sel('status', LEAD_STATUSES, l.status)}</label>
 <label>Results link <input name="results_link" value="${h(l.results_link)}" size="40"></label><label>Notes <textarea name="notes" rows="3">${h(l.notes)}</textarea></label><button>Save</button>`, 'stack')}
+${testOrder}
 ${l.kind === 'check' && !l.site_id ? `<h2>Customer</h2>${form(`/leads/${encodeURIComponent(l.id)}/customer`, `<button class="light">Make this a customer</button> <span class="muted">Adds the site (status Onboarding) and runs a baseline scan.</span>`)}` : ''}
 ${l.site_id ? `<p>Customer: <a href="/sites/${h(l.site_id)}">${h(l.site_id)}</a></p>` : ''}`);
 }
@@ -231,6 +239,16 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
         if (f.t !== TOKEN) return send(403, 'This form has expired. Go back and reload the page.', 'text/plain');
         if (parts[0] === 'leads' && parts[1] && parts.length === 2) {
           store.setLead(parts[1], { status: f.status, results_link: f.results_link || '', notes: f.notes || '' });
+          return redirect(`/leads/${encodeURIComponent(parts[1])}`);
+        }
+        if (parts[0] === 'leads' && parts[2] === 'testorder') {
+          const received = f.received ? stockholmToIso(f.received) : null;
+          if (f.received && !received) return send(400, 'Time not understood: use the date and time picker.', 'text/plain');
+          store.setTestOrder(parts[1], f.number, received);
+          return redirect(`/leads/${encodeURIComponent(parts[1])}`);
+        }
+        if (parts[0] === 'leads' && parts[2] === 'addendum') {
+          store.markAddendumSent(parts[1]);
           return redirect(`/leads/${encodeURIComponent(parts[1])}`);
         }
         if (parts[0] === 'leads' && parts[2] === 'customer') {

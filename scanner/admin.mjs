@@ -3,7 +3,7 @@
 // Commands are listed by `node admin.mjs help`.
 import { mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { dataDir, openStore, day, siteIdFor, stockholmToIso, RULES, OPEN } from './store.mjs';
+import { dataDir, openStore, day, when, leadDeadline, siteIdFor, stockholmToIso, RULES, OPEN } from './store.mjs';
 import { monthlySummary } from './summary.mjs';
 
 const HELP = `Untrick customer mode
@@ -27,6 +27,9 @@ const HELP = `Untrick customer mode
   leads [N]                             The latest leads from the website form (default 30)
   lead <id> <status|results|notes> <value>
                                         Update a lead, for example: lead sub_123 status "Results sent"
+  lead <id> testorder <number> [--received "YYYY-MM-DD HH:MM"]
+                                        The shop's test order number: the addendum (UT-02) is due in 24 hours
+  lead <id> addendum sent               The addendum went out
   prospects                             Prospects and their status
   prospect add <website> [--company C] [--email E] [--name N] [--source S]
                                         Add a shop to email; it is checked within minutes and gets a draft
@@ -163,6 +166,10 @@ switch (cmd) {
       const [a, b] = store.lastScans(s.id, 5).filter((x) => x.status === 'done');
       if (a && b && a.started >= from && b.score - a.score >= 10) lines.push(`${day(a.started)}  ${s.id}  SCORE DROP ${b.score} -> ${a.score}`);
     }
+    for (const l of store.leadsToDo()) {
+      const dl = leadDeadline(l);
+      if (dl) lines.push(`now         ${l.website || l.id}  ${dl.label.toUpperCase()} ${Date.parse(dl.at) < Date.now() ? 'OVERDUE since' : 'due'} ${when(dl.at)} (lead ${l.id})`);
+    }
     console.log(lines.length ? lines.join('\n') : `Nothing in the last ${days} days.`);
     break;
   }
@@ -190,14 +197,27 @@ switch (cmd) {
   }
   case 'leads': {
     const rows = store.leads(Number(args[0] || 30));
-    console.log(table([['Id', 'Received', 'Type', 'Website', 'Email', 'Checkout', 'Test order', 'Due', 'Status'],
-      ...rows.map((l) => [l.id, l.received.slice(0, 16).replace('T', ' '), l.kind === 'contact' ? 'contact:' + l.topic : 'check', l.website, l.email,
-        l.checkout ? 'yes' : '', l.testorder ? 'yes' : '', l.due ? l.due.slice(0, 16).replace('T', ' ') : '', l.status])]));
+    console.log(table([['Id', 'Received', 'Type', 'Website', 'Email', 'Checkout', 'Test order', 'Due (Stockholm)', 'Status'],
+      ...rows.map((l) => { const dl = leadDeadline(l); return [l.id, when(l.received), l.kind === 'contact' ? 'contact:' + l.topic : 'check', l.website, l.email,
+        l.checkout ? 'yes' : '', l.test_order || (l.testorder ? 'yes' : ''), dl ? `${dl.label} ${when(dl.at)}` : '', l.status]; })]));
     break;
   }
   case 'lead': {
-    need(3, 'lead <id> <status|results|notes> <value>');
+    need(3, 'lead <id> <status|results|notes|testorder|addendum> <value>');
     if (!store.lead(args[0])) fail(`No lead "${args[0]}".`);
+    if (args[1] === 'testorder') {
+      const received = flags.received ? stockholmToIso(flags.received) : null;
+      if (flags.received && !received) fail('--received must look like "2026-12-10 09:30" (Stockholm time)');
+      store.setTestOrder(args[0], args.slice(2).join(' '), received);
+      console.log(`${args[0]}: test order ${args.slice(2).join(' ')}, addendum due ${when(store.lead(args[0]).addendum_due)} (Stockholm)`);
+      break;
+    }
+    if (args[1] === 'addendum') {
+      if (args[2] !== 'sent') fail('Usage: lead <id> addendum sent');
+      store.markAddendumSent(args[0]);
+      console.log(`${args[0]}: addendum sent`);
+      break;
+    }
     const key = { status: 'status', results: 'results_link', notes: 'notes' }[args[1]];
     if (!key) fail('Field must be status, results or notes');
     store.setLead(args[0], { [key]: args.slice(2).join(' ') });
@@ -217,7 +237,7 @@ switch (cmd) {
       if (flags.received && !received) fail('--received must look like "2026-12-09 19:10" (Stockholm time)');
       const id = store.startCheckFromProspect(p.id, { checkout: !!flags.checkout, testorder: !!flags.testorder, language: flags.lang || 'sv', received });
       const l = store.lead(id);
-      console.log(`${p.host}: free check ${id}, results due ${l.due.slice(0, 16).replace('T', ' ')}Z. Prospect status: ${store.prospect(p.id).status}.`);
+      console.log(`${p.host}: free check ${id}, results due ${when(l.due)} (Stockholm). Prospect status: ${store.prospect(p.id).status}.`);
       break;
     }
     if (args[0] !== 'add' || !args[1]) fail('Usage: prospect add <website> [--company C] [--email E] [--name N] [--source S]\n       prospect check <id|host> [--checkout] [--testorder] [--lang sv|en] [--received "YYYY-MM-DD HH:MM"]');
