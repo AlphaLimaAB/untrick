@@ -439,6 +439,38 @@ async function runProspect(id) {
   }
 }
 
+// Studies: each shop once, the instant check's front-page checks, with dated evidence like a scheduled scan.
+async function runStudy(studyId, host) {
+  try {
+    const row = store.studySite(studyId, host);
+    if (!row || row.status !== 'Queued') return;
+    const scanId = randomUUID();
+    const started = new Date().toISOString();
+    const url = normaliseUrl(row.url);
+    const dir = path.posix.join('evidence', `study-${studyId}`, `${host.replace(/[^a-z0-9.-]+/g, '-')}_${day(started)}`);
+    let result;
+    try {
+      if (!url || !(await safeHost(url.hostname))) throw new Error('blocked');
+      result = await withTimeout(scanUrl(url, dir));
+    } catch (e) {
+      result = { status: 'failed', reason: failReason(e) };
+    }
+    let evidence = null;
+    let hash = null;
+    if (result.files) {
+      const record = JSON.stringify({ scanId, study: studyId, host, url: row.url, finalUrl: result.finalUrl, started, finished: new Date().toISOString(),
+        httpStatus: result.httpStatus, score: result.score, checks: result.checks, files: result.files, userAgent: USER_AGENT }, null, 2);
+      writeFileSync(path.join(DATA, dir, 'result.json'), record);
+      evidence = dir;
+      hash = sha256(record);
+    }
+    store.recordStudyScan(studyId, host, result, evidence, hash);
+    return `${host} study ${studyId} ${result.status} score=${result.score ?? ''}`;
+  } finally {
+    queuedSites.delete(`study:${studyId}:${host}`);
+  }
+}
+
 async function pump() {
   if (running) return;
   const job = queue.shift();
@@ -447,7 +479,8 @@ async function pump() {
   const t0 = Date.now();
   let line;
   try {
-    line = job.kind === 'public' ? await runPublic(job.id) : job.kind === 'prices' ? await runPrices(job.siteId) : job.kind === 'prospect' ? await runProspect(job.id) : await runScheduled(job.siteId);
+    line = job.kind === 'public' ? await runPublic(job.id) : job.kind === 'prices' ? await runPrices(job.siteId) : job.kind === 'prospect' ? await runProspect(job.id)
+      : job.kind === 'study' ? await runStudy(job.studyId, job.host) : await runScheduled(job.siteId);
   } catch (e) {
     line = `${job.kind} ${job.id || job.siteId} failed ${failReason(e)}`;
     if (browser) { await browser.close().catch(() => {}); browser = null; }
@@ -473,6 +506,12 @@ if (store) {
         if (queuedSites.has('prospect:' + id) || queue.length > 20) continue;
         queuedSites.add('prospect:' + id);
         queue.push({ kind: 'prospect', id });
+      }
+      // Study shops one at a time, only when nothing else waits, so instant checks and customers always go first
+      if (queue.length === 0 && !running) {
+        const next = store.nextStudySite();
+        const key = next && `study:${next.study_id}:${next.host}`;
+        if (next && !queuedSites.has(key)) { queuedSites.add(key); queue.push({ kind: 'study', studyId: next.study_id, host: next.host }); }
       }
       if (inWindow) {
         for (const site of store.priceDueSites(day(new Date().toISOString()))) {

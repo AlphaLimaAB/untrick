@@ -80,6 +80,37 @@ export const RESULTS = ['Pass', 'Fail', 'Observation', 'Not checked', 'Not appli
 // The rest go under "Free check" and are closed by hand after a manual check.
 export const FREE_CHECK_PLACES = { 'UT-10': AUTO_WHERE, 'UT-13': AUTO_WHERE, 'UT-21': AUTO_WHERE, 'UT-19': 'Product pages', 'UT-22': 'Terms pages' };
 
+// What a study counts per shop, from the automatic front-page checks only (the same checks as the instant check).
+// measure(check) -> true (counted), false (not counted) or null (could not be measured for this shop).
+// "sv" is a draft sentence for "X av N ..." on the study page; it is reviewed before anything is published.
+export const STUDY_MEASURES = [
+  { rule: 'UT-01', what: 'No link to withdraw from a purchase on the front page', sv: 'visar ingen länk för att ångra ett köp på startsidan',
+    measure: (c) => (c ? !c.detail || !c.detail.link : null) },
+  { rule: 'UT-10', what: 'Cookie banner: accept on the first screen, no reject', sv: 'har en cookieruta där första skärmen har en knapp för att godkänna men ingen för att neka',
+    measure: (c) => (c && c.result !== 'unknown' ? c.result === 'problem' : null) },
+  { rule: 'UT-21', what: 'Tracking starts before any cookie choice', sv: 'startar spårning innan besökaren har gjort något val om cookies',
+    measure: (c) => (c ? c.result === 'problem' : null) },
+  { rule: 'UT-12', what: 'At least one serious or critical WCAG 2.1 AA error on the front page (automatic test)', sv: 'har minst ett allvarligt tillgänglighetsfel på startsidan enligt ett automatiskt test',
+    measure: (c) => (c && c.result !== 'unknown' ? c.result === 'problem' : null) },
+  { rule: 'UT-13', what: 'No link to accessibility information on the front page', sv: 'länkar inte till någon tillgänglighetsinformation från startsidan',
+    measure: (c) => (c ? c.result === 'problem' : null) },
+  { rule: 'UT-14', what: 'Generic environmental words on the front page', sv: 'använder allmänna miljöord som "hållbar" eller "miljövänlig" på startsidan',
+    measure: (c) => (c ? c.result === 'check' : null) },
+  { rule: 'UT-17', what: 'No organisation number on the front page', sv: 'visar inget organisationsnummer på startsidan',
+    measure: (c) => (c ? c.result === 'check' : null) },
+  { rule: 'UT-20', what: 'A chat widget on the front page', sv: 'har en chatt på startsidan', measure: (c) => !!c },
+  { rule: 'UT-22', what: 'Link to the closed EU ODR platform on the front page', sv: 'länkar fortfarande till EU:s nedlagda plattform för tvistlösning (ODR)', measure: (c) => !!c }
+];
+
+// The shop's value for each measure, from a finished scan's checks.
+export function studyValues(checks) {
+  const list = Array.isArray(checks) ? checks : [];
+  return Object.fromEntries(STUDY_MEASURES.map((m) => {
+    const c = list.find((x) => x.rule === m.rule);
+    return [m.rule, m.measure(c)];
+  }));
+}
+
 // A table as text: tab-separated (copied from a spreadsheet) or a CSV file with commas or semicolons
 // (Excel with Swedish settings uses semicolons). A cell with line breaks, separators or quotes comes in quotes.
 export function parseDelimited(text, delimiter = null) {
@@ -245,6 +276,12 @@ export function openStore(dir) {
     );
     CREATE INDEX IF NOT EXISTS scans_site ON scans(site_id, started);
     CREATE INDEX IF NOT EXISTS events_site ON events(site_id, at);
+    CREATE TABLE IF NOT EXISTS studies (id TEXT PRIMARY KEY, name TEXT NOT NULL, created TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '');
+    CREATE TABLE IF NOT EXISTS study_sites (
+      study_id TEXT NOT NULL, host TEXT NOT NULL, url TEXT NOT NULL, company TEXT NOT NULL DEFAULT '', added TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Queued', scanned TEXT, reason TEXT, final_host TEXT, http_status INTEGER, score INTEGER,
+      checks TEXT, evidence TEXT, evidence_sha256 TEXT, PRIMARY KEY (study_id, host)
+    );
   `);
   const columns = {
     sites: ['campaign_until TEXT', 'last_prices TEXT', "markets TEXT NOT NULL DEFAULT 'SE'", "markets_source TEXT NOT NULL DEFAULT 'auto'"],
@@ -543,6 +580,63 @@ export function openStore(dir) {
       q(`INSERT INTO prospects (id, added, host, website, company, email, name, source, notes, updated) VALUES (?,?,?,?,?,?,?,?,?,?)`)
         .run(id, now, host, url.origin + url.pathname, company.slice(0, 120), email.slice(0, 200), name.slice(0, 120), source.slice(0, 200), notes.slice(0, 1000), now);
       return { added: true, id };
+    },
+    // ---- Studies: a list of shops checked once each with the automatic front-page checks (e.g. the top-100 study) ----
+    addStudy({ id, name }) {
+      const sid = String(id || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
+      if (!sid) throw new Error('study id missing');
+      if (this.study(sid)) throw new Error(`study ${sid} already exists`);
+      q('INSERT INTO studies (id, name, created) VALUES (?,?,?)').run(sid, String(name || sid).slice(0, 120), new Date().toISOString());
+      return sid;
+    },
+    study: (id) => q('SELECT * FROM studies WHERE id = ?').get(id) || null,
+    studies: () => q(`SELECT s.*, (SELECT COUNT(*) FROM study_sites x WHERE x.study_id = s.id) AS total,
+        (SELECT COUNT(*) FROM study_sites x WHERE x.study_id = s.id AND x.status = 'Done') AS done,
+        (SELECT COUNT(*) FROM study_sites x WHERE x.study_id = s.id AND x.status = 'Failed') AS failed
+      FROM studies s ORDER BY s.created DESC`).all(),
+    // Lines like "elgiganten.se", "https://www.cdon.se/" or "cdon.se, CDON AB" (a comma, semicolon or tab before the company).
+    addStudySites(studyId, text) {
+      if (!this.study(studyId)) throw new Error('no such study');
+      const now = new Date().toISOString();
+      const added = [], skipped = [];
+      for (const raw of String(text || '').split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || line.startsWith('#')) continue;
+        const [site, ...rest] = line.split(/\s*[,;\t]\s*/);
+        let url;
+        try { url = new URL(/^https?:/i.test(site) ? site : 'https://' + site); } catch (e) { skipped.push(`${line} (not a web address)`); continue; }
+        if (!/\./.test(url.hostname)) { skipped.push(`${line} (not a web address)`); continue; }
+        const host = url.hostname.toLowerCase().replace(/^www\./, '');
+        const r = q('INSERT OR IGNORE INTO study_sites (study_id, host, url, company, added) VALUES (?,?,?,?,?)')
+          .run(studyId, host, url.origin + url.pathname, rest.join(' ').slice(0, 120), now);
+        if (r.changes) added.push(host); else skipped.push(`${host} (already in the study)`);
+      }
+      return { added, skipped };
+    },
+    studySites: (studyId) => q('SELECT * FROM study_sites WHERE study_id = ? ORDER BY host').all(studyId),
+    nextStudySite: () => q("SELECT study_id, host FROM study_sites WHERE status = 'Queued' ORDER BY added, host LIMIT 1").get() || null,
+    studySite: (studyId, host) => q('SELECT * FROM study_sites WHERE study_id = ? AND host = ?').get(studyId, host) || null,
+    recordStudyScan(studyId, host, result, evidence = null, sha = null) {
+      q(`UPDATE study_sites SET status = ?, scanned = ?, reason = ?, final_host = ?, http_status = ?, score = ?, checks = ?, evidence = ?, evidence_sha256 = ?
+         WHERE study_id = ? AND host = ?`).run(result.status === 'done' ? 'Done' : 'Failed', new Date().toISOString(), result.reason || null,
+        result.finalHost || null, result.httpStatus || null, result.score ?? null, JSON.stringify(result.checks || []), evidence, sha, studyId, host);
+    },
+    retryStudy(studyId, host = null) {
+      return q(`UPDATE study_sites SET status = 'Queued' WHERE study_id = ? AND status = 'Failed' AND (? IS NULL OR host = ?)`).run(studyId, host, host).changes;
+    },
+    removeStudySite: (studyId, host) => q('DELETE FROM study_sites WHERE study_id = ? AND host = ?').run(studyId, host).changes,
+    // Per measure: how many shops it counts, out of how many it could be measured on, and which shops.
+    studyResults(studyId) {
+      const done = this.studySites(studyId).filter((x) => x.status === 'Done').map((x) => ({ ...x, values: studyValues(JSON.parse(x.checks || '[]')) }));
+      return {
+        done: done.length,
+        measures: STUDY_MEASURES.map((m) => {
+          const measured = done.filter((x) => x.values[m.rule] !== null);
+          const hits = measured.filter((x) => x.values[m.rule] === true);
+          return { rule: m.rule, what: m.what, sv: m.sv, count: hits.length, of: measured.length, hosts: hits.map((x) => x.host) };
+        }),
+        shops: done
+      };
     },
     prospect: (id) => q('SELECT * FROM prospects WHERE id = ?').get(id) || null,
     prospects: () => q(`SELECT * FROM prospects ORDER BY CASE status WHEN 'New' THEN 0 WHEN 'Replied' THEN 1 WHEN 'Meeting' THEN 2 ELSE 3 END, added DESC`).all(),

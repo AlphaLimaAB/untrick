@@ -5,7 +5,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { day, when, leadDeadline, parseFindings, scoreFindings, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor, stockholmToIso } from './store.mjs';
+import { day, when, leadDeadline, parseFindings, scoreFindings, STUDY_MEASURES, studyValues, RULES, OPEN, STATUSES, SEVERITIES, SITE_STATUSES, LEAD_STATUSES, PROSPECT_STATUSES, siteIdFor, stockholmToIso } from './store.mjs';
 import { findingLines, followUp } from './prospect-mail.mjs';
 import { monthlySummary } from './summary.mjs';
 
@@ -40,12 +40,13 @@ th{font-weight:600;color:#555;background:#f3f2ec}.wrap{overflow-x:auto}a{color:#
 input,select,textarea,button{font:inherit;padding:6px 8px;border:1px solid #bbb;border-radius:6px;background:#fff}textarea{width:100%}
 button{background:#111;color:#fff;border-color:#111;cursor:pointer}button.light{background:#fff;color:#111}
 .alert{padding:6px 0;border-bottom:1px solid #eee}.thumb{max-width:220px;border:1px solid #ddd;border-radius:6px}
+.b-done{background:#dff3e2;color:#14642a}.b-queued{background:#fff1c2;color:#7a5200}.b-failed{background:#fde2df;color:#9b1c10}
 pre{white-space:pre-wrap;background:#fff;border:1px solid #ddd;padding:12px;border-radius:8px}.flash{background:#dff3e2;padding:8px 12px;border-radius:8px}`;
 
 function page(title, body, flash = '') {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${h(title)} · Untrick admin</title><style>${CSS}</style></head><body>
-<header><span class="logo">untrick admin</span><a href="/">Overview</a><a href="/leads">Leads</a><a href="/prospects">Prospects</a><a href="/sites">Customers</a><a href="/sites/new">+ Customer</a></header>
+<header><span class="logo">untrick admin</span><a href="/">Overview</a><a href="/leads">Leads</a><a href="/prospects">Prospects</a><a href="/studies">Studies</a><a href="/sites">Customers</a><a href="/sites/new">+ Customer</a></header>
 <main>${flash ? `<p class="flash">${h(flash)}</p>` : ''}${body}</main></body></html>`;
 }
 
@@ -243,6 +244,41 @@ ${form(`/prospects/${encodeURIComponent(p.id)}/check`, `<label class="inline"><i
 <p class="muted">Added ${day(p.added)}${p.source ? ' · found on ' + h(p.source) : ''}${p.contacted ? ' · first mail ' + day(p.contacted) : ''}${bounced.length ? ' · bounced: ' + h(bounced.join(', ')) : ''}</p>`);
 }
 
+function studiesPage(store) {
+  const list = store.studies();
+  return page('Studies', `<h1>Studies</h1>
+<p class="muted">A study checks a list of shops once each with the automatic front-page checks (the same as the instant check), from the Pi in Sweden, and keeps a dated screenshot of each. It counts, per rule, how many shops a check flags. One shop a minute, only when no other scan waits.</p>
+${list.length ? `<div class="wrap"><table><tr><th>Study</th><th>Created</th><th>Shops</th><th>Done</th><th>Failed</th></tr>${list.map((x) =>
+  `<tr><td><a href="/studies/${encodeURIComponent(x.id)}">${h(x.name)}</a><div class="muted">${h(x.id)}</div></td><td>${day(x.created)}</td><td>${x.total}</td><td>${x.done}</td><td>${x.failed}</td></tr>`).join('')}</table></div>` : '<p class="muted">No studies yet.</p>'}
+<h2>New study</h2>${form('/studies', `<label>Id <input name="id" placeholder="top100-2027-01" required></label><label>Name <input name="name" placeholder="Top 100, January 2027"></label><button>Create</button>`, 'stack')}`);
+}
+
+const csvCell = (v) => { const t = String(v ?? ''); return /[",\n\r;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+const toCsv = (rows) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+const mark = (v) => (v === true ? 'yes' : v === false ? 'no' : '');
+
+function studyPage(store, st) {
+  const sites = store.studySites(st.id);
+  const r = store.studyResults(st.id);
+  const n = (status) => sites.filter((x) => x.status === status).length;
+  const ev = (x) => (x.evidence ? ` <a href="/${h(x.evidence)}/first-screen.png">screenshot</a>` : '');
+  const byHost = new Map(sites.map((x) => [x.host, x]));
+  return page(st.name, `<h1>${h(st.name)} <span class="muted">${h(st.id)}</span></h1>
+<div class="grid"><div class="card"><b>${sites.length}</b>shops</div><div class="card"><b>${n('Done')}</b>done</div><div class="card"><b>${n('Queued')}</b>queued</div><div class="card"><b>${n('Failed')}</b>failed</div></div>
+<p class="muted">Before anything is published: the wording is reviewed by the legal partner and every number is checked against the screenshots. The sentences below are drafts; shops are never named.</p>
+<h2>Results per rule</h2>${r.done ? `<div class="wrap"><table><tr><th>Rule</th><th>What is counted</th><th>Shops</th><th>Draft sentence</th></tr>${r.measures.map((m) =>
+  `<tr><td>${h(m.rule)}</td><td>${h(m.what)}</td><td><b>${m.count}</b> of ${m.of}${m.of < r.done ? `<div class="muted">${r.done - m.of} not measurable</div>` : ''}</td>
+<td>${h(m.count)} av ${h(m.of)} ${h(m.sv)}.${m.hosts.length ? `<details><summary class="muted">Which shops (${m.hosts.length})</summary>${m.hosts.map((host) => `<div>${h(host)}${ev(byHost.get(host))}</div>`).join('')}</details>` : ''}</td></tr>`).join('')}</table></div>
+<p><a href="/studies/${encodeURIComponent(st.id)}/summary.csv">Summary as CSV</a> (no shop names) · <a href="/studies/${encodeURIComponent(st.id)}/shops.csv">Every shop as CSV</a> (internal)</p>` : '<p class="muted">No shop checked yet.</p>'}
+<h2>Add shops</h2>${form(`/studies/${encodeURIComponent(st.id)}/sites`, `<label>One shop per line: the web address, optionally a comma and the company <textarea name="list" rows="8" placeholder="elgiganten.se, Elkjøp Nordic AB&#10;https://www.cdon.se/"></textarea></label><button>Add to the study</button>`, 'stack')}
+<h2>Shops</h2>${sites.length ? `<div class="wrap"><table><tr><th>Shop</th><th>Status</th><th>Checked</th><th>Score</th><th>Flags</th><th>Evidence</th></tr>${sites.map((x) => {
+  const v = x.status === 'Done' ? studyValues(JSON.parse(x.checks || '[]')) : {};
+  const flags = STUDY_MEASURES.filter((m) => v[m.rule] === true).map((m) => m.rule).join(', ');
+  return `<tr><td>${h(x.host)}<div class="muted">${h(x.company)}</div></td><td>${badge(x.status)}${x.reason ? ` <span class="muted">${h(x.reason)}</span>` : ''}</td><td>${h(when(x.scanned))}</td><td>${h(x.score ?? '')}</td><td>${h(flags)}</td><td>${x.evidence ? `<a href="/${h(x.evidence)}/">files</a>` : ''}</td></tr>`;
+}).join('')}</table></div>` : '<p class="muted">No shops yet.</p>'}
+${n('Failed') ? form(`/studies/${encodeURIComponent(st.id)}/retry`, `<button class="light">Check the ${n('Failed')} failed shops again</button>`) : ''}`);
+}
+
 // A form body: URL-encoded, or multipart when it carries a file (the findings CSV).
 // Room for a set of findings from the tracker (about 30 rows with long texts).
 function readBody(req) {
@@ -335,6 +371,19 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
           const r = store.leadToCustomer(l.id);
           return redirect(`/sites/${encodeURIComponent(r.siteId)}`);
         }
+        if (parts[0] === 'studies' && parts.length === 1) {
+          const id = store.addStudy({ id: f.id, name: f.name || f.id });
+          return redirect(`/studies/${encodeURIComponent(id)}`);
+        }
+        if (parts[0] === 'studies' && parts[2] === 'sites') {
+          const r = store.addStudySites(parts[1], f.list);
+          if (!r.skipped.length) return redirect(`/studies/${encodeURIComponent(parts[1])}`);
+          return send(200, page('Added', `<h1>Added ${r.added.length} shops</h1><p>Not added:</p><ul>${r.skipped.map((x) => `<li>${h(x)}</li>`).join('')}</ul><p><a href="/studies/${encodeURIComponent(parts[1])}">Back to the study</a></p>`));
+        }
+        if (parts[0] === 'studies' && parts[2] === 'retry') {
+          store.retryStudy(parts[1]);
+          return redirect(`/studies/${encodeURIComponent(parts[1])}`);
+        }
         if (parts[0] === 'prospects' && parts.length === 1) {
           if (!String(f.website || '').trim()) return send(400, 'Website missing', 'text/plain');
           const r = store.addProspect({ website: f.website.trim(), company: f.company || '', email: f.email || '', name: f.name || '', source: f.source || '' });
@@ -389,6 +438,19 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
       if (parts[0] === 'leads' && parts.length === 2) {
         const l = store.lead(parts[1]);
         return l ? send(200, leadPage(store, l)) : send(404, page('Not found', '<h1>No such lead</h1>'));
+      }
+      if (parts[0] === 'studies' && parts.length === 1) return send(200, studiesPage(store));
+      const st = parts[0] === 'studies' ? store.study(parts[1]) : null;
+      if (parts[0] === 'studies' && !st) return send(404, page('Not found', '<h1>No such study</h1>'));
+      if (st && parts.length === 2) return send(200, studyPage(store, st));
+      if (st && (parts[2] === 'summary.csv' || parts[2] === 'shops.csv')) {
+        const r = store.studyResults(st.id);
+        const rows = parts[2] === 'summary.csv'
+          ? [['Rule', 'What is counted', 'Shops counted', 'Shops measured', 'Draft sentence'], ...r.measures.map((m) => [m.rule, m.what, m.count, m.of, `${m.count} av ${m.of} ${m.sv}.`])]
+          : [['Host', 'Company', 'Checked', 'Score', ...STUDY_MEASURES.map((m) => m.rule), 'Evidence', 'SHA-256 of result.json'],
+            ...r.shops.map((x) => [x.host, x.company, when(x.scanned), x.score ?? '', ...STUDY_MEASURES.map((m) => mark(x.values[m.rule])), x.evidence || '', x.evidence_sha256 || ''])];
+        res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${st.id}-${parts[2]}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return res.end('\uFEFF' + toCsv(rows));
       }
       if (parts[0] === 'prospects' && parts.length === 1) return send(200, prospectsPage(store));
       if (parts[0] === 'prospects' && parts.length === 2) {
