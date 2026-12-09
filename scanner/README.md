@@ -95,6 +95,11 @@ LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud 
   so rows from other scans are left out). The lead then shows the score per area and overall, worked out as the
   checklist's Score section says, the counts per severity and every finding; the leads list shows the score too.
   The date the lead is first marked **Results sent** is kept.
+- **From lead to customer.** **Make this a customer** (or `ut lead <id> customer`) adds the site with status Onboarding,
+  runs a baseline scan and brings the free check's failures and observations into the findings register (source
+  "Free check"). UT-10, UT-13 and UT-21 go under Front page, UT-19 under Product pages and UT-22 under Terms pages,
+  where the scheduled scans check the same thing and can mark them Fixed; the rest go under "Free check" and are
+  closed by hand. A prospect behind the lead moves to Customer.
 
 ## Deploy or update (on the Pi)
 

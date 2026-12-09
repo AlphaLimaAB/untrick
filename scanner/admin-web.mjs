@@ -15,6 +15,14 @@ const sel = (name, options, value) => `<select name="${name}">${options.map((o) 
 const form = (action, inner, cls = 'inline') => `<form method="post" action="${h(action)}" class="${cls}"><input type="hidden" name="t" value="${TOKEN}">${inner}</form>`;
 const badge = (s) => `<span class="b b-${h(String(s).toLowerCase().replace(/[^a-z]+/g, '-'))}">${h(s)}</span>`;
 const ago = (iso) => (iso ? `${day(iso)}` : '');
+// Evidence is a folder or file of a scheduled scan, a link (for example the results doc) or a plain note.
+const evidenceLink = (e) => {
+  if (!e) return '';
+  if (/^https?:\/\//i.test(e)) return ` <a href="${h(e)}" target="_blank" rel="noreferrer">evidence</a>`;
+  const p = e.replace(/^\/+/, '');
+  if (/^evidence\//.test(p)) return ` <a href="/${h(p)}${/\.(jpg|png|txt)$/.test(p) ? '' : '/'}">evidence</a>`;
+  return ` <span class="muted">(${h(e)})</span>`;
+};
 
 const CSS = `
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#111;background:#fafaf7}
@@ -115,6 +123,7 @@ ${['High', 'Medium', 'Low', 'Not checked'].map((k) => `<div class="card"><b>${sc
 <h2>${sc ? 'Import the findings again' : 'Import the findings'}</h2>${form(`/leads/${encodeURIComponent(l.id)}/findings`, `<label>Scan ID in the tracker <input name="scan" value="${h(l.scan_id)}" placeholder="S-20261209-01"></label>
 <label>Rows from the tracker's Findings sheet <textarea name="rows" rows="8" placeholder="Select the rows for this scan in the Findings sheet, copy and paste them here." required></textarea></label>
 <button>Import findings</button><span class="muted">Replaces what is saved. The header row may come along; rows from other scans are left out when the scan ID is filled in.</span>`, 'stack')}`;
+  const carry = findings.filter((f) => ['Fail', 'Observation'].includes(f.result) && /^UT-\d\d$/.test(f.rule)).length;
   const addendumLate = l.addendum_due && !l.addendum_sent && Date.parse(l.addendum_due) < Date.now();
   const testOrder = l.kind !== 'check' ? '' : `<h2>Test order and addendum</h2>${l.test_order ? `<table>
 <tr><th>Order number</th><td>${h(l.test_order)}</td></tr><tr><th>Received</th><td>${h(when(l.test_order_at))}</td></tr>
@@ -134,7 +143,7 @@ ${l.message ? `<h2>Message</h2><pre>${h(l.message)}</pre>` : ''}
 <label>Results link <input name="results_link" value="${h(l.results_link)}" size="40"></label><label>Notes <textarea name="notes" rows="3">${h(l.notes)}</textarea></label><button>Save</button>`, 'stack')}
 ${results}
 ${testOrder}
-${l.kind === 'check' && !l.site_id ? `<h2>Customer</h2>${form(`/leads/${encodeURIComponent(l.id)}/customer`, `<button class="light">Make this a customer</button> <span class="muted">Adds the site (status Onboarding) and runs a baseline scan.</span>`)}` : ''}
+${l.kind === 'check' && !l.site_id ? `<h2>Customer</h2>${form(`/leads/${encodeURIComponent(l.id)}/customer`, `<button class="light">Make this a customer</button> <span class="muted">Adds the site (status Onboarding) and runs a baseline scan.${carry ? ` Brings the free check's ${carry} ${carry === 1 ? 'failure or observation' : 'failures and observations'} into the findings register.` : ''}</span>`)}` : ''}
 ${l.site_id ? `<p>Customer: <a href="/sites/${h(l.site_id)}">${h(l.site_id)}</a></p>` : ''}`);
 }
 
@@ -150,7 +159,7 @@ function sitePage(store, s, dataDir) {
   const lastEvidence = scans.find((x) => x.evidence);
   const ym = day(new Date().toISOString()).slice(0, 7);
   const findingRow = (f) => `<tr><td>${h(f.rule)}<div class="muted">${h(RULES[f.rule] ? RULES[f.rule].title : '')}</div></td><td>${h(f.place)}</td><td>${badge(f.status)}</td><td>${badge(f.severity)}</td>
-<td>${h(f.latest)}${f.evidence ? ` <a href="/${h(f.evidence.replace(/^\/+/, ''))}${/\.(jpg|png|txt)$/.test(f.evidence) ? '' : '/'}">evidence</a>` : ''}<div class="muted">first ${day(f.first_seen)} · last ${day(f.last_seen)}${f.fixed_on ? ' · fixed ' + day(f.fixed_on) : ''}</div></td>
+<td>${h(f.latest)}${evidenceLink(f.evidence)}<div class="muted">first ${day(f.first_seen)} · last ${day(f.last_seen)}${f.fixed_on ? ' · fixed ' + day(f.fixed_on) : ''}${f.source === 'Free check' ? ' · from the free check' : ''}</div></td>
 <td>${form(`/sites/${h(s.id)}/finding`, `<input type="hidden" name="rule" value="${h(f.rule)}"><input type="hidden" name="place" value="${h(f.place)}">${sel('status', STATUSES, f.status)}${sel('severity', SEVERITIES, f.severity)}<input name="notes" value="${h(f.notes)}" placeholder="notes" size="14"><button class="light">Save</button>`)}</td></tr>`;
   return page(s.id, `<h1>${h(s.company || s.id)} <span class="muted">${h(s.url)}</span></h1>
 <div class="grid"><div class="card"><b>${h((scans.find((x) => x.status === 'done') || {}).score ?? '–')}</b>latest score</div><div class="card"><b>${reg.filter((f) => OPEN.includes(f.status)).length}</b>open findings</div>
@@ -286,11 +295,8 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
         if (parts[0] === 'leads' && parts[2] === 'customer') {
           const l = store.lead(parts[1]);
           if (!l || !l.website) return send(404, 'No such lead');
-          const u = /^https?:/.test(l.website) ? l.website : 'https://' + l.website;
-          const id = siteIdFor(new URL(u).hostname);
-          if (!store.site(id)) store.addSite({ id, url: u });
-          store.setLead(l.id, { status: 'Customer', site_id: id });
-          return redirect(`/sites/${encodeURIComponent(id)}`);
+          const r = store.leadToCustomer(l.id);
+          return redirect(`/sites/${encodeURIComponent(r.siteId)}`);
         }
         if (parts[0] === 'prospects' && parts.length === 1) {
           if (!String(f.website || '').trim()) return send(400, 'Website missing', 'text/plain');
