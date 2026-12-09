@@ -31,8 +31,12 @@ const HELP = `Untrick customer mode
                                         The shop's test order number: the addendum (UT-02) is due in 24 hours
   lead <id> addendum sent               The addendum went out
   prospects                             Prospects and their status
+  prospects bounced                     Prospects whose mail bounced, with every address that bounced
   prospect add <website> [--company C] [--email E] [--name N] [--source S]
                                         Add a shop to email; it is checked within minutes and gets a draft
+  prospect bounced <id>                 The mail bounced: the address is set aside for good, follow-ups stop
+  prospect email <id> <address> --source S [--name N]
+                                        A new address found on their site; the prospect goes back to New
   prospect check <id|host> [--checkout] [--testorder] [--lang sv|en] [--received "YYYY-MM-DD HH:MM"]
                                         The shop replied and wants the full free check: make it a lead with
                                         a 24-hour deadline from the reply (Stockholm time; default now)
@@ -225,11 +229,33 @@ switch (cmd) {
     break;
   }
   case 'prospects': {
+    if (args[0] === 'bounced') {
+      const list = store.bouncedProspects();
+      console.log(list.length ? table([['Id', 'Host', 'Company', 'Bounced addresses', 'Found on'],
+        ...list.map((p) => [p.id, p.host, p.company, p.bounced, p.source])]) : 'No bounced prospects.');
+      break;
+    }
     console.log(table([['Id', 'Host', 'Company', 'Email', 'Score', 'Status', 'Follow up'],
       ...store.prospects().map((p) => [p.id, p.host, p.company, p.email, p.scanned ? p.score ?? '–' : 'checking', p.status, day(p.next_followup)])]));
     break;
   }
   case 'prospect': {
+    if (args[0] === 'bounced' || args[0] === 'email') {
+      const p = store.prospect(args[1] || '') || fail(`No prospect "${args[1] || ''}". Run: node admin.mjs prospects`);
+      if (args[0] === 'bounced') {
+        if (p.status === 'Bounced') fail(`${p.id} is already Bounced.`);
+        store.setProspect(p.id, { status: 'Bounced' });
+        console.log(`${p.id}: Bounced (${p.email || 'no address'} set aside). Find a new address on their site.`);
+        break;
+      }
+      const email = args[2];
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof flags.source !== 'string') fail('Usage: prospect email <id> <address> --source <URL of the page where the address is shown> [--name N]');
+      try {
+        store.setProspect(p.id, { email, source: flags.source, ...(typeof flags.name === 'string' ? { name: flags.name } : {}) });
+      } catch (e) { fail(`Not changed: ${e.message}`); }
+      console.log(`${p.id}: ${email} (${store.prospect(p.id).status})`);
+      break;
+    }
     if (args[0] === 'check' && args[1]) {
       const p = store.prospect(args[1]) || store.prospects().find((x) => x.host === args[1].toLowerCase().replace(/^www\./, ''));
       if (!p) fail(`No prospect "${args[1]}". Run: node admin.mjs prospects`);
