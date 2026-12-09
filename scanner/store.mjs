@@ -29,7 +29,7 @@ export const STATUSES = ['New', 'Open', 'Fixed', 'Reopened', 'Accepted risk'];
 export const SEVERITIES = ['High', 'Medium', 'Low', 'Observation'];
 export const SITE_STATUSES = ['Onboarding', 'Active', 'Paused', 'Ended'];
 export const AUTO_WHERE = 'Front page';
-export const PROSPECT_STATUSES = ['New', 'Contacted', 'Follow-up 1', 'Follow-up 2', 'Replied', 'Meeting', 'Pilot', 'Customer', 'No thanks', 'Do not contact', 'Skip'];
+export const PROSPECT_STATUSES = ['New', 'Contacted', 'Follow-up 1', 'Follow-up 2', 'Bounced', 'Replied', 'Meeting', 'Pilot', 'Customer', 'No thanks', 'Do not contact', 'Skip'];
 export const LEAD_STATUSES = ['New', 'Verifying', 'Not eligible', 'Scanning', 'Results sent', 'Call booked', 'Customer', 'Declined', 'Test', 'Answered'];
 
 export function dataDir() {
@@ -154,6 +154,8 @@ export function openStore(dir) {
       try { db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`); } catch (e) { /* already there */ }
     }
   }
+  // Addresses that bounced, space-separated, so a bounced address is never used again for that shop
+  try { db.exec("ALTER TABLE prospects ADD COLUMN bounced TEXT NOT NULL DEFAULT ''"); } catch (e) { /* already there */ }
   const q = (sql) => db.prepare(sql);
 
   function site(id) {
@@ -439,21 +441,36 @@ export function openStore(dir) {
           draft ? draft.subject : '', draft ? draft.body : '', result.status === 'done' && !draft ? 1 : 0, now, id);
     },
     // Moving a prospect along sets the next follow-up date: 7 days after the first mail, 7 after the first reminder.
+    // Bounced: the address goes on the bounced list and is cleared, follow-ups stop. A new address that has not
+    // bounced puts the prospect back to New, so the first email can be sent again.
     setProspect(id, fields) {
       const now = new Date();
       const p = this.prospect(id);
       if (!p) throw new Error('no such prospect');
       const set = (k, v) => q(`UPDATE prospects SET ${k} = ?, updated = ? WHERE id = ?`).run(v, now.toISOString(), id);
-      for (const k of ['company', 'email', 'name', 'notes', 'subject', 'draft']) if (fields[k] !== undefined) set(k, String(fields[k]).slice(0, 4000));
+      const bounced = p.bounced ? p.bounced.split(' ') : [];
+      if (fields.email !== undefined) {
+        const email = String(fields.email).trim().toLowerCase();
+        if (email && bounced.includes(email)) throw new Error(`${email} has already bounced`);
+        if (email !== p.email.toLowerCase() && email && p.status === 'Bounced' && fields.status === undefined) fields.status = 'New';
+        fields.email = String(fields.email).trim();
+      }
+      for (const k of ['company', 'email', 'name', 'notes', 'subject', 'draft', 'source']) if (fields[k] !== undefined) set(k, String(fields[k]).slice(0, 4000));
       if (fields.status !== undefined && fields.status !== p.status) {
         if (!PROSPECT_STATUSES.includes(fields.status)) throw new Error('unknown status');
         set('status', fields.status);
+        if (fields.status === 'Bounced') {
+          const email = (fields.email !== undefined ? fields.email : p.email).trim().toLowerCase();
+          if (email && !bounced.includes(email)) set('bounced', [...bounced, email].join(' '));
+          set('email', '');
+        }
         const in7 = new Date(now.getTime() + 7 * 86400000).toISOString();
         if (fields.status === 'Contacted') { set('contacted', now.toISOString()); set('next_followup', in7); }
         else if (fields.status === 'Follow-up 1') set('next_followup', in7);
         else set('next_followup', null);
       }
     },
+    bouncedProspects: () => q(`SELECT * FROM prospects WHERE status = 'Bounced' ORDER BY updated`).all(),
     followupsDue: () => q(`SELECT * FROM prospects WHERE next_followup IS NOT NULL AND next_followup <= ? ORDER BY next_followup`).all(new Date().toISOString()),
 
     // A prospect replied and wants the full free check: it becomes a lead like a website request,
@@ -469,7 +486,7 @@ export function openStore(dir) {
       this.addLead({ id: leadId, received: at, kind: 'check', website: p.website, email: p.email, language: language === 'en' ? 'en' : 'sv', checkout, testorder });
       q('UPDATE leads SET prospect_id = ? WHERE id = ?').run(p.id, leadId);
       q('UPDATE prospects SET lead_id = ? WHERE id = ?').run(leadId, p.id);
-      if (['New', 'Contacted', 'Follow-up 1', 'Follow-up 2'].includes(p.status)) this.setProspect(p.id, { status: 'Replied' });
+      if (['New', 'Contacted', 'Follow-up 1', 'Follow-up 2', 'Bounced'].includes(p.status)) this.setProspect(p.id, { status: 'Replied' });
       return leadId;
     },
 
