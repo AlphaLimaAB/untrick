@@ -51,6 +51,17 @@ function stockholmOffset(d) {
   return off ? (off[1] === '-' ? -1 : 1) * (Number(off[2]) * 60 + Number(off[3])) : 0;
 }
 
+// An ISO time as Stockholm date and time, e.g. "2026-12-10 19:10".
+export const when = (iso) => (iso ? new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso)) : '');
+
+// The deadline a lead is working towards now: the results (24 hours from the request) while it is open,
+// then the addendum (24 hours from the test order number) until it is marked sent. Null when nothing is due.
+export function leadDeadline(l) {
+  if (l.addendum_due && !l.addendum_sent) return { label: 'Addendum', at: l.addendum_due };
+  if (l.kind === 'check' && l.due && ['New', 'Verifying', 'Scanning'].includes(l.status)) return { label: 'Results', at: l.due };
+  return null;
+}
+
 // "2026-12-09T19:10" or "2026-12-09 19:10" in Stockholm time -> ISO string in UTC. Anything else -> null.
 export function stockholmToIso(local) {
   const m = String(local || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2})?$/);
@@ -135,7 +146,7 @@ export function openStore(dir) {
   `);
   const columns = {
     sites: ['campaign_until TEXT', 'last_prices TEXT', "markets TEXT NOT NULL DEFAULT 'SE'", "markets_source TEXT NOT NULL DEFAULT 'auto'"],
-    leads: ['prospect_id TEXT'],
+    leads: ['prospect_id TEXT', "test_order TEXT NOT NULL DEFAULT ''", 'test_order_at TEXT', 'addendum_due TEXT', 'addendum_sent TEXT'],
     prospects: ['lead_id TEXT']
   };
   for (const [table, cols] of Object.entries(columns)) {
@@ -380,6 +391,25 @@ export function openStore(dir) {
         if (k === 'status' && !LEAD_STATUSES.includes(v)) throw new Error('unknown status');
         q(`UPDATE leads SET ${k} = ?, updated = ? WHERE id = ?`).run(String(v).slice(0, 2000), new Date().toISOString(), id);
       }
+    },
+    // The shop sent its test order number: the withdrawal check (UT-02) is due as an addendum within 24 hours.
+    setTestOrder(id, number, at = null) {
+      if (!this.lead(id)) throw new Error('no such lead');
+      const n = String(number || '').trim().slice(0, 80);
+      if (!n) throw new Error('order number missing');
+      const got = at || new Date().toISOString();
+      q('UPDATE leads SET test_order = ?, test_order_at = ?, addendum_due = ?, addendum_sent = NULL, updated = ? WHERE id = ?')
+        .run(n, got, new Date(Date.parse(got) + 24 * 3600000).toISOString(), new Date().toISOString(), id);
+    },
+    markAddendumSent(id) {
+      if (!this.lead(id)) throw new Error('no such lead');
+      const now = new Date().toISOString();
+      q('UPDATE leads SET addendum_sent = ?, updated = ? WHERE id = ?').run(now, now, id);
+    },
+    // Leads with something due: open requests and addenda not yet sent, the nearest deadline first.
+    leadsToDo() {
+      return q(`SELECT * FROM leads WHERE status IN ('New', 'Verifying', 'Scanning') OR (addendum_due IS NOT NULL AND addendum_sent IS NULL)`).all()
+        .sort((a, b) => ((leadDeadline(a) || {}).at || a.received).localeCompare((leadDeadline(b) || {}).at || b.received));
     },
     // Personal data is kept at most 12 months (privacy policy): older leads lose their email address and message.
     pruneLeads() {
