@@ -84,6 +84,9 @@ LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud 
   Follow-ups stop and the address goes on the prospect's bounced list, so it is never used again. The Monday
   prospect run lists them (`ut prospects bounced`) and looks for another address the shop publishes on its own
   site: `ut prospect email <id> <address> --source <URL>`. A new address puts the prospect back to **New**.
+- **Free checks from outreach.** When a prospect replies and wants the full check, press **Start free check** on
+  the prospect page (or `ut prospect check <host> --checkout --received "2026-12-09 19:10"`). It becomes a lead
+  like a website request, with the 24-hour deadline counted from the reply, and the prospect moves to Replied.
 
 ## Deploy or update (on the Pi)
 

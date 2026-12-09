@@ -43,6 +43,21 @@ export function dataDir() {
 }
 
 export const day = (iso) => (iso ? new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date(iso)) : '');
+
+// Minutes Stockholm is ahead of UTC at a given moment (60 in winter, 120 in summer).
+function stockholmOffset(d) {
+  const off = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, timeZoneName: 'longOffset' }).formatToParts(d)
+    .find((p) => p.type === 'timeZoneName').value.match(/([+-])(\d\d):(\d\d)/);
+  return off ? (off[1] === '-' ? -1 : 1) * (Number(off[2]) * 60 + Number(off[3])) : 0;
+}
+
+// "2026-12-09T19:10" or "2026-12-09 19:10" in Stockholm time -> ISO string in UTC. Anything else -> null.
+export function stockholmToIso(local) {
+  const m = String(local || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2})?$/);
+  if (!m) return null;
+  const guess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  return new Date(guess - stockholmOffset(new Date(guess)) * 60000).toISOString();
+}
 export const localHour = (d = new Date()) =>
   Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(d)) % 24;
 export const siteIdFor = (host) => host.toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -118,8 +133,15 @@ export function openStore(dir) {
     CREATE INDEX IF NOT EXISTS scans_site ON scans(site_id, started);
     CREATE INDEX IF NOT EXISTS events_site ON events(site_id, at);
   `);
-  for (const col of ['campaign_until TEXT', 'last_prices TEXT', "markets TEXT NOT NULL DEFAULT 'SE'", "markets_source TEXT NOT NULL DEFAULT 'auto'"]) {
-    try { db.exec(`ALTER TABLE sites ADD COLUMN ${col}`); } catch (e) { /* already there */ }
+  const columns = {
+    sites: ['campaign_until TEXT', 'last_prices TEXT', "markets TEXT NOT NULL DEFAULT 'SE'", "markets_source TEXT NOT NULL DEFAULT 'auto'"],
+    leads: ['prospect_id TEXT'],
+    prospects: ['lead_id TEXT']
+  };
+  for (const [table, cols] of Object.entries(columns)) {
+    for (const col of cols) {
+      try { db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`); } catch (e) { /* already there */ }
+    }
   }
   // Addresses that bounced, space-separated, so a bounced address is never used again for that shop
   try { db.exec("ALTER TABLE prospects ADD COLUMN bounced TEXT NOT NULL DEFAULT ''"); } catch (e) { /* already there */ }
@@ -420,6 +442,23 @@ export function openStore(dir) {
     },
     bouncedProspects: () => q(`SELECT * FROM prospects WHERE status = 'Bounced' ORDER BY updated`).all(),
     followupsDue: () => q(`SELECT * FROM prospects WHERE next_followup IS NOT NULL AND next_followup <= ? ORDER BY next_followup`).all(new Date().toISOString()),
+
+    // A prospect replied and wants the full free check: it becomes a lead like a website request,
+    // with the 24-hour deadline counted from the reply. Returns the lead id (the existing one if already started).
+    startCheckFromProspect(id, { checkout = false, testorder = false, language = 'sv', received = null } = {}) {
+      const p = this.prospect(id);
+      if (!p) throw new Error('no such prospect');
+      if (p.lead_id && this.lead(p.lead_id)) return p.lead_id;
+      const at = received || new Date().toISOString();
+      const base = `out-${p.host.replace(/[^a-z0-9]+/g, '-')}-${day(at).replace(/-/g, '')}`;
+      let leadId = base;
+      for (let n = 2; this.lead(leadId); n++) leadId = `${base}-${n}`;
+      this.addLead({ id: leadId, received: at, kind: 'check', website: p.website, email: p.email, language: language === 'en' ? 'en' : 'sv', checkout, testorder });
+      q('UPDATE leads SET prospect_id = ? WHERE id = ?').run(p.id, leadId);
+      q('UPDATE prospects SET lead_id = ? WHERE id = ?').run(leadId, p.id);
+      if (['New', 'Contacted', 'Follow-up 1', 'Follow-up 2', 'Bounced'].includes(p.status)) this.setProspect(p.id, { status: 'Replied' });
+      return leadId;
+    },
 
     // A result Anton or the agent recorded by hand (checkout, terms, product pages and so on).
     recordManual({ siteId, rule, place, result, severity, latest, evidence }) {
