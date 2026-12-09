@@ -101,6 +101,22 @@ LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud 
   where the scheduled scans check the same thing and can mark them Fixed; the rest go under "Free check" and are
   closed by hand. A prospect behind the lead moves to Customer.
 
+## Studies (the top-100 study)
+
+- **What it does.** A study checks a list of shops once each with the automatic front-page checks (the same as the
+  instant check), from the Pi in Sweden, and keeps a dated screenshot, the full page and `result.json` (with its
+  SHA-256) under `data/evidence/study-<id>/`. Nothing goes into the customers' findings register.
+- **Pace.** One shop a minute, and only when no other scan waits, so instant checks and customers always go first.
+  100 shops take about two hours.
+- **Admin page → Studies.** Create a study, paste the shops (one web address per line, optionally a comma and the
+  company), follow the progress, and read the results per rule: how many shops a check flags, of how many it could
+  be measured on, with a draft Swedish sentence ("X av N ...") and, per rule, which shops with a link to the screenshot.
+  **Summary as CSV** has no shop names; **Every shop as CSV** is internal.
+- **Before publishing:** the wording is reviewed by the legal partner and every number is checked against the
+  screenshots. The draft sentences are a starting point, not approved text.
+- **Command line:** `ut studies`, `ut study new top100-2027-01 --name "Top 100, January 2027"`,
+  `ut study add top100-2027-01 elgiganten.se cdon.se ...`, `ut study results top100-2027-01 [--tsv]`, `ut study retry top100-2027-01`.
+
 ## Deploy or update (on the Pi)
 
 ```bash

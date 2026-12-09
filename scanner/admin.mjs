@@ -42,6 +42,11 @@ const HELP = `Untrick customer mode
   prospect check <id|host> [--checkout] [--testorder] [--lang sv|en] [--received "YYYY-MM-DD HH:MM"]
                                         The shop replied and wants the full free check: make it a lead with
                                         a 24-hour deadline from the reply (Stockholm time; default now)
+  studies                               Studies (e.g. the top-100 study) and their progress
+  study new <id> [--name NAME]          Start a study
+  study add <id> <site> [<site> ...]    Add shops (web addresses); each is checked once, one a minute
+  study results <id> [--tsv]            Per rule: how many shops a check flags, of how many measured
+  study retry <id>                      Check the failed shops again
   backup                                Consistent copy of the database to data/backup/ (keeps 30)
 
 Markets (for the monthly enforcement watch) are detected from the site at each scan.
@@ -280,6 +285,33 @@ switch (cmd) {
     const r = store.addProspect({ website: args[1], company: flags.company || '', email: flags.email || '', name: flags.name || '', source: flags.source || '' });
     console.log(r.added ? `Added ${r.id}` : `Not added: ${r.reason}`);
     break;
+  }
+  case 'studies': {
+    console.log(table([['Id', 'Name', 'Created', 'Shops', 'Done', 'Failed'], ...store.studies().map((x) => [x.id, x.name, day(x.created), x.total, x.done, x.failed])]));
+    break;
+  }
+  case 'study': {
+    const [sub, id, ...rest] = args;
+    if (sub === 'new' && id) { console.log(`Study ${store.addStudy({ id, name: flags.name || id })} created.`); break; }
+    if (!id || !store.study(id)) fail('Usage: study new|add|results|retry <id> ... (see help). Run: node admin.mjs studies');
+    if (sub === 'add') {
+      if (!rest.length) fail('Usage: study add <id> <site> [<site> ...]');
+      const r = store.addStudySites(id, rest.join('\n'));
+      console.log(`Added ${r.added.length}.${r.skipped.length ? ' Not added: ' + r.skipped.join('; ') : ''}`);
+      break;
+    }
+    if (sub === 'retry') { console.log(`${store.retryStudy(id)} failed shops queued again.`); break; }
+    if (sub === 'results') {
+      const r = store.studyResults(id);
+      if (flags.tsv) {
+        console.log(tsv([['Rule', 'What is counted', 'Shops counted', 'Shops measured'], ...r.measures.map((m) => [m.rule, m.what, m.count, m.of])]));
+      } else {
+        console.log(`${r.done} shops checked.`);
+        console.log(table([['Rule', 'Counted', 'Of', 'What'], ...r.measures.map((m) => [m.rule, m.count, m.of, m.what])]));
+      }
+      break;
+    }
+    fail('Usage: study new|add|results|retry <id> ... (see help)');
   }
   case 'backup': {
     // A consistent snapshot while the scanner keeps running. The evidence files never change, so they are copied as they are.
