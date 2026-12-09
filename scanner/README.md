@@ -91,8 +91,9 @@ LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud 
   `ut lead <id> testorder 123456`). The withdrawal check (UT-02) is then due as an addendum within 24 hours; it
   shows in the Overview's to-do list and in `ut alerts` until you press **Mark addendum sent** (`ut lead <id> addendum sent`).
   Deadlines on the admin page are in Stockholm time.
-- **Results of a free check.** On the lead, paste the scan's rows from the tracker's Findings sheet (with the scan ID,
-  so rows from other scans are left out). The lead then shows the score per area and overall, worked out as the
+- **Results of a free check.** On the lead, upload the findings CSV that comes with the scan (or the tracker's Findings
+  sheet downloaded as CSV; comma, semicolon and UTF-8 or Latin-1 all work). Pasting the rows still works too. Give the
+  scan ID when the file holds several scans. Checkout permission and test order can be corrected on the lead. The lead then shows the score per area and overall, worked out as the
   checklist's Score section says, the counts per severity and every finding; the leads list shows the score too.
   The date the lead is first marked **Results sent** is kept.
 - **From lead to customer.** **Make this a customer** (or `ut lead <id> customer`) adds the site with status Onboarding,
