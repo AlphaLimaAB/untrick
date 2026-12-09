@@ -12,7 +12,7 @@ import { monthlySummary } from './summary.mjs';
 const TOKEN = randomBytes(24).toString('hex');
 const h = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const sel = (name, options, value) => `<select name="${name}">${options.map((o) => `<option${o === value ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>`;
-const form = (action, inner, cls = 'inline') => `<form method="post" action="${h(action)}" class="${cls}"><input type="hidden" name="t" value="${TOKEN}">${inner}</form>`;
+const form = (action, inner, cls = 'inline', enctype = '') => `<form method="post" action="${h(action)}" class="${cls}"${enctype ? ` enctype="${enctype}"` : ''}><input type="hidden" name="t" value="${TOKEN}">${inner}</form>`;
 const badge = (s) => `<span class="b b-${h(String(s).toLowerCase().replace(/[^a-z]+/g, '-'))}">${h(s)}</span>`;
 const ago = (iso) => (iso ? `${day(iso)}` : '');
 // Evidence is a folder or file of a scheduled scan, a link (for example the results doc) or a plain note.
@@ -120,9 +120,11 @@ ${['High', 'Medium', 'Low', 'Not checked'].map((k) => `<div class="card"><b>${sc
 <h2>Findings from the free check</h2><div class="wrap"><table><tr><th>Rule</th><th>Result</th><th>Severity</th><th>What we saw</th></tr>${findings.map((f) =>
   `<tr><td>${h(f.rule)}<div class="muted">${h(RULES[f.rule] ? RULES[f.rule].title : '')}</div></td><td>${badge(f.result)}</td><td>${f.severity ? badge(f.severity) : ''}</td><td>${h(f.saw)}${f.fix ? `<div class="muted">Fix: ${h(f.fix)}</div>` : ''}</td></tr>`).join('')}</table></div>`
     : '<p class="muted">No findings saved yet. Paste them from the tracker below.</p>'}
-<h2>${sc ? 'Import the findings again' : 'Import the findings'}</h2>${form(`/leads/${encodeURIComponent(l.id)}/findings`, `<label>Scan ID in the tracker <input name="scan" value="${h(l.scan_id)}" placeholder="S-20261209-01"></label>
-<label>Rows from the tracker's Findings sheet <textarea name="rows" rows="8" placeholder="Select the rows for this scan in the Findings sheet, copy and paste them here." required></textarea></label>
-<button>Import findings</button><span class="muted">Replaces what is saved. The header row may come along; rows from other scans are left out when the scan ID is filled in.</span>`, 'stack')}`;
+<h2>${sc ? 'Import the findings again' : 'Import the findings'}</h2>${form(`/leads/${encodeURIComponent(l.id)}/findings`, `<label>Findings file (CSV) <input type="file" name="file" accept=".csv,.tsv,.txt,text/csv"></label>
+<span class="muted">The findings CSV that comes with the scan, or the tracker's Findings sheet downloaded as CSV.</span>
+<label>Scan ID in the tracker <input name="scan" value="${h(l.scan_id)}" placeholder="S-20261209-01"> <span class="muted">Needed only when the file holds several scans.</span></label>
+<details><summary class="muted">Or paste rows instead</summary><label>Rows from the tracker's Findings sheet <textarea name="rows" rows="8"></textarea></label></details>
+<button>Import findings</button><span class="muted">Replaces what is saved.</span>`, 'stack', 'multipart/form-data')}`;
   const carry = findings.filter((f) => ['Fail', 'Observation'].includes(f.result) && /^UT-\d\d$/.test(f.rule)).length;
   const addendumLate = l.addendum_due && !l.addendum_sent && Date.parse(l.addendum_due) < Date.now();
   const testOrder = l.kind !== 'check' ? '' : `<h2>Test order and addendum</h2>${l.test_order ? `<table>
@@ -140,6 +142,8 @@ ${l.kind === 'check' ? `<tr><th>Ownership</th><td>${owner ? badge('OK') + ' emai
 ${l.prospect_id ? `<tr><th>From outreach</th><td><a href="/prospects/${encodeURIComponent(l.prospect_id)}">prospect page</a></td></tr>` : ''}</table>
 ${l.message ? `<h2>Message</h2><pre>${h(l.message)}</pre>` : ''}
 <h2>Update</h2>${form(`/leads/${encodeURIComponent(l.id)}`, `<label>Status ${sel('status', LEAD_STATUSES, l.status)}</label>
+${l.kind === 'check' ? `<input type="hidden" name="flags" value="1"><label class="inline"><input type="checkbox" name="checkout" value="1"${l.checkout ? ' checked' : ''}> Checkout permission</label>
+<label class="inline"><input type="checkbox" name="testorder" value="1"${l.testorder ? ' checked' : ''}> Test order offered</label>` : ''}
 <label>Results link <input name="results_link" value="${h(l.results_link)}" size="40"></label><label>Notes <textarea name="notes" rows="3">${h(l.notes)}</textarea></label><button>Save</button>`, 'stack')}
 ${results}
 ${testOrder}
@@ -239,14 +243,44 @@ ${form(`/prospects/${encodeURIComponent(p.id)}/check`, `<label class="inline"><i
 <p class="muted">Added ${day(p.added)}${p.source ? ' · found on ' + h(p.source) : ''}${p.contacted ? ' · first mail ' + day(p.contacted) : ''}${bounced.length ? ' · bounced: ' + h(bounced.join(', ')) : ''}</p>`);
 }
 
+// A form body: URL-encoded, or multipart when it carries a file (the findings CSV).
+// Room for a set of findings from the tracker (about 30 rows with long texts).
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = '';
-    // Room for a pasted set of findings from the tracker (about 30 rows with long texts, URL-encoded).
-    req.on('data', (c) => { raw += c; if (raw.length > 300000) { reject(new Error('too large')); req.destroy(); } });
-    req.on('end', () => resolve(Object.fromEntries(new URLSearchParams(raw))));
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => { size += c.length; if (size > 300000) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      const buf = Buffer.concat(chunks);
+      const m = String(req.headers['content-type'] || '').match(/multipart\/form-data;.*boundary=(?:"([^"]+)"|([^;]+))/i);
+      resolve(m ? parseMultipart(buf, m[1] || m[2]) : Object.fromEntries(new URLSearchParams(buf.toString('utf8'))));
+    });
     req.on('error', reject);
   });
+}
+
+// Fields of a multipart body. A file comes as text: UTF-8, or Latin-1 when it is not valid UTF-8 (older Excel exports).
+function parseMultipart(buf, boundary) {
+  const out = {};
+  const sep = Buffer.from('--' + boundary);
+  let pos = buf.indexOf(sep);
+  while (pos !== -1) {
+    const next = buf.indexOf(sep, pos + sep.length);
+    if (next === -1) break;
+    const part = buf.subarray(pos + sep.length + 2, next - 2);
+    const headEnd = part.indexOf('\r\n\r\n');
+    if (headEnd !== -1) {
+      const head = part.subarray(0, headEnd).toString('utf8');
+      const name = (head.match(/name="([^"]*)"/) || [])[1];
+      const body = part.subarray(headEnd + 4);
+      if (name) {
+        const text = body.toString('utf8');
+        out[name] = /filename=/.test(head) && text.includes('\uFFFD') ? body.toString('latin1') : text;
+      }
+    }
+    pos = next;
+  }
+  return out;
 }
 
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8' };
@@ -270,13 +304,16 @@ export function startAdmin({ store, dataDir, port = 8091, logins = [] }) {
         const f = await readBody(req);
         if (f.t !== TOKEN) return send(403, 'This form has expired. Go back and reload the page.', 'text/plain');
         if (parts[0] === 'leads' && parts[1] && parts.length === 2) {
-          store.setLead(parts[1], { status: f.status, results_link: f.results_link || '', notes: f.notes || '' });
+          store.setLead(parts[1], { status: f.status, results_link: f.results_link || '', notes: f.notes || '',
+            ...(f.flags ? { checkout: f.checkout === '1' ? 1 : 0, testorder: f.testorder === '1' ? 1 : 0 } : {}) });
           return redirect(`/leads/${encodeURIComponent(parts[1])}`);
         }
         if (parts[0] === 'leads' && parts[2] === 'findings') {
           if (!store.lead(parts[1])) return send(404, 'No such lead', 'text/plain');
-          const r = parseFindings(f.rows, String(f.scan || '').trim());
-          if (!r.findings.length) return send(400, page('Nothing imported', `<h1>Nothing imported</h1><p>No rows with a rule ID (UT-01, DFA-02 …) and a result were found${f.scan ? ` for scan ${h(f.scan)}` : ''}.</p><p><a href="/leads/${encodeURIComponent(parts[1])}">Back</a></p>`));
+          const text = String(f.file || '').trim() ? f.file : f.rows;
+          if (!String(text || '').trim()) return send(400, 'Choose the findings CSV file (or paste the rows) first.', 'text/plain');
+          const r = parseFindings(text, String(f.scan || '').trim());
+          if (!r.findings.length) return send(400, page('Nothing imported', `<h1>Nothing imported</h1><p>No rows with a rule ID (UT-01, DFA-02 …) and a result (Pass, Fail, Observation …) were found${f.scan ? ` for scan ${h(f.scan)}` : ''}. The file should have the tracker's Findings columns: Scan ID, Rule ID, Result, Severity, What we saw, Fix, Screenshot.</p><p><a href="/leads/${encodeURIComponent(parts[1])}">Back</a></p>`));
           store.setLeadFindings(parts[1], { scanId: r.scanId, findings: r.findings });
           const notes = [r.skipped ? `${r.skipped} rows skipped (no rule ID or result)` : '', r.defaulted ? `${r.defaulted} failed rules had no severity and were saved as Medium` : ''].filter(Boolean);
           if (!notes.length) return redirect(`/leads/${encodeURIComponent(parts[1])}`);

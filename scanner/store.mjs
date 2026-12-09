@@ -80,31 +80,45 @@ export const RESULTS = ['Pass', 'Fail', 'Observation', 'Not checked', 'Not appli
 // The rest go under "Free check" and are closed by hand after a manual check.
 export const FREE_CHECK_PLACES = { 'UT-10': AUTO_WHERE, 'UT-13': AUTO_WHERE, 'UT-21': AUTO_WHERE, 'UT-19': 'Product pages', 'UT-22': 'Terms pages' };
 
-// Tab-separated text as copied from a spreadsheet. A cell with line breaks, tabs or quotes comes in quotes.
-export function parseTsv(text) {
+// A table as text: tab-separated (copied from a spreadsheet) or a CSV file with commas or semicolons
+// (Excel with Swedish settings uses semicolons). A cell with line breaks, separators or quotes comes in quotes.
+export function parseDelimited(text, delimiter = null) {
+  const s = String(text || '').replace(/^\uFEFF/, '');
+  const d = delimiter || detectDelimiter(s);
   const rows = [];
   let row = [], cell = '', quoted = false;
-  const s = String(text || '');
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (quoted) {
       if (c === '"' && s[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
     } else if (c === '"' && cell === '') quoted = true;
-    else if (c === '\t') { row.push(cell); cell = ''; }
+    else if (c === d) { row.push(cell); cell = ''; }
     else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
     else cell += c;
   }
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return rows;
 }
+export const parseTsv = (text) => parseDelimited(text, '\t');
 
-// Rows copied from the tracker's Findings sheet: Scan ID, Rule ID, Result, Severity, What we saw, Fix, Screenshot.
+// The separator of the first line that has one, counted outside quotes: tab, then semicolon or comma.
+export function detectDelimiter(text) {
+  for (const line of String(text || '').split(/\r?\n/).slice(0, 20)) {
+    const outside = line.replace(/"[^"]*"/g, '');
+    if (outside.includes('\t')) return '\t';
+    const semi = (outside.match(/;/g) || []).length, comma = (outside.match(/,/g) || []).length;
+    if (semi || comma) return semi > comma ? ';' : ',';
+  }
+  return '\t';
+}
+
+// The tracker's Findings rows, pasted or as a CSV file: Scan ID, Rule ID, Result, Severity, What we saw, Fix, Screenshot.
 // The header row and blank rows are skipped. With rows from several scans, scanId says which one to keep.
 export function parseFindings(text, scanId = '') {
   const found = new Map();
   const scans = new Set();
   let skipped = 0, defaulted = 0;
-  for (const raw of parseTsv(text)) {
+  for (const raw of parseDelimited(text)) {
     const cells = raw.map((c) => c.trim());
     const i = cells.findIndex((c) => /^(UT|DFA)-\d{2}$/i.test(c));
     if (i < 0) { if (cells.some(Boolean) && !cells.some((c) => /^rule( id)?$/i.test(c))) skipped++; continue; }
@@ -474,7 +488,7 @@ export function openStore(dir) {
     recentLead: (email, website, since) => q('SELECT id FROM leads WHERE email = ? AND website = ? AND received >= ?').get(email, website, since) || null,
     leads: (limit = 500) => q('SELECT * FROM leads ORDER BY received DESC LIMIT ?').all(limit),
     setLead(id, fields) {
-      const allowed = ['status', 'results_link', 'notes', 'site_id'];
+      const allowed = ['status', 'results_link', 'notes', 'site_id', 'checkout', 'testorder'];
       for (const [k, v] of Object.entries(fields)) {
         if (!allowed.includes(k)) continue;
         if (k === 'status' && !LEAD_STATUSES.includes(v)) throw new Error('unknown status');
