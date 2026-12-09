@@ -87,6 +87,10 @@ LaunchAgent `eu.untrick.backup`. It makes that copy and pulls `data/` to iCloud 
 - **Free checks from outreach.** When a prospect replies and wants the full check, press **Start free check** on
   the prospect page (or `ut prospect check <host> --checkout --received "2026-12-09 19:10"`). It becomes a lead
   like a website request, with the 24-hour deadline counted from the reply, and the prospect moves to Replied.
+- **Test order and addendum.** When a shop replies with its test order number, save it on the lead (or
+  `ut lead <id> testorder 123456`). The withdrawal check (UT-02) is then due as an addendum within 24 hours; it
+  shows in the Overview's to-do list and in `ut alerts` until you press **Mark addendum sent** (`ut lead <id> addendum sent`).
+  Deadlines on the admin page are in Stockholm time.
 
 ## Deploy or update (on the Pi)
 
