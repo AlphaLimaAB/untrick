@@ -62,6 +62,88 @@ export function leadDeadline(l) {
   return null;
 }
 
+// The score areas of the Untrick checklist (Score section). DFA items are readiness only and not scored.
+export const AREAS = [
+  ['Withdrawal', ['UT-01', 'UT-02']],
+  ['Prices', ['UT-03', 'UT-05', 'UT-23', 'UT-24']],
+  ['Checkout and pressure', ['UT-04', 'UT-06', 'UT-07', 'UT-08', 'UT-09', 'UT-18', 'UT-25']],
+  ['Cookies and tracking', ['UT-10', 'UT-21']],
+  ['Accessibility', ['UT-12', 'UT-13']],
+  ['Green claims', ['UT-14', 'UT-15', 'UT-16']],
+  ['Product information and AI', ['UT-19', 'UT-20']],
+  ['Terms and company details', ['UT-11', 'UT-17', 'UT-22']]
+];
+export const RESULTS = ['Pass', 'Fail', 'Observation', 'Not checked', 'Not applicable', 'Readiness'];
+
+// Tab-separated text as copied from a spreadsheet. A cell with line breaks, tabs or quotes comes in quotes.
+export function parseTsv(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"' && s[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
+    } else if (c === '"' && cell === '') quoted = true;
+    else if (c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// Rows copied from the tracker's Findings sheet: Scan ID, Rule ID, Result, Severity, What we saw, Fix, Screenshot.
+// The header row and blank rows are skipped. With rows from several scans, scanId says which one to keep.
+export function parseFindings(text, scanId = '') {
+  const found = new Map();
+  const scans = new Set();
+  let skipped = 0, defaulted = 0;
+  for (const raw of parseTsv(text)) {
+    const cells = raw.map((c) => c.trim());
+    const i = cells.findIndex((c) => /^(UT|DFA)-\d{2}$/i.test(c));
+    if (i < 0) { if (cells.some(Boolean) && !cells.some((c) => /^rule( id)?$/i.test(c))) skipped++; continue; }
+    const result = RESULTS.find((r) => r.toLowerCase() === (cells[i + 1] || '').toLowerCase());
+    if (!result) { skipped++; continue; }
+    const scan = i > 0 ? cells[i - 1] : '';
+    if (scanId && scan && scan !== scanId) continue;
+    if (scan) scans.add(scan);
+    let severity = '';
+    if (result === 'Fail') {
+      severity = SEVERITIES.slice(0, 3).find((x) => x.toLowerCase() === (cells[i + 2] || '').toLowerCase()) || '';
+      if (!severity) { severity = 'Medium'; defaulted++; }
+    }
+    const rule = cells[i].toUpperCase();
+    found.set(rule, { rule, result, severity, saw: (cells[i + 3] || '').slice(0, 1500), fix: (cells[i + 4] || '').slice(0, 1000), evidence: (cells[i + 5] || '').slice(0, 300) });
+  }
+  if (!scanId && scans.size > 1) throw new Error(`The rows come from ${scans.size} scans (${[...scans].join(', ')}). Enter the scan ID to import one of them.`);
+  const findings = [...found.values()].sort((a, b) => a.rule.localeCompare(b.rule, 'en', { numeric: true }));
+  return { scanId: scanId || [...scans][0] || '', findings, skipped, defaulted };
+}
+
+// The score as the checklist says: Pass 1, Observation 0.5, Fail 0; Not checked and Not applicable left out;
+// an area with a High finding scores at most 40; overall = the average of the areas with a counted check.
+export function scoreFindings(findings) {
+  const by = new Map((findings || []).map((f) => [f.rule, f]));
+  const areas = AREAS.map(([name, rules]) => {
+    const counted = rules.map((r) => by.get(r)).filter((f) => f && ['Pass', 'Fail', 'Observation'].includes(f.result));
+    if (!counted.length) return { name, rules, counted: [], score: null };
+    let score = Math.round(100 * counted.reduce((a, f) => a + (f.result === 'Pass' ? 1 : f.result === 'Observation' ? 0.5 : 0), 0) / counted.length);
+    if (counted.some((f) => f.result === 'Fail' && f.severity === 'High')) score = Math.min(score, 40);
+    return { name, rules, counted: counted.map((f) => f.rule), score };
+  });
+  const scored = areas.filter((a) => a.score !== null);
+  const fails = (findings || []).filter((f) => f.result === 'Fail');
+  const n = (result) => (findings || []).filter((f) => f.result === result).length;
+  return {
+    overall: scored.length ? Math.round(scored.reduce((a, x) => a + x.score, 0) / scored.length) : null,
+    areas,
+    counts: { High: fails.filter((f) => f.severity === 'High').length, Medium: fails.filter((f) => f.severity === 'Medium').length, Low: fails.filter((f) => f.severity === 'Low').length,
+      Passed: n('Pass'), Observations: n('Observation'), 'Not checked': n('Not checked'), 'Not applicable': n('Not applicable') },
+    failed: fails.map((f) => f.rule)
+  };
+}
+
 // "2026-12-09T19:10" or "2026-12-09 19:10" in Stockholm time -> ISO string in UTC. Anything else -> null.
 export function stockholmToIso(local) {
   const m = String(local || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2})?$/);
@@ -146,7 +228,8 @@ export function openStore(dir) {
   `);
   const columns = {
     sites: ['campaign_until TEXT', 'last_prices TEXT', "markets TEXT NOT NULL DEFAULT 'SE'", "markets_source TEXT NOT NULL DEFAULT 'auto'"],
-    leads: ['prospect_id TEXT', "test_order TEXT NOT NULL DEFAULT ''", 'test_order_at TEXT', 'addendum_due TEXT', 'addendum_sent TEXT'],
+    leads: ['prospect_id TEXT', "test_order TEXT NOT NULL DEFAULT ''", 'test_order_at TEXT', 'addendum_due TEXT', 'addendum_sent TEXT',
+      "scan_id TEXT NOT NULL DEFAULT ''", 'findings TEXT', 'results_sent TEXT'],
     prospects: ['lead_id TEXT']
   };
   for (const [table, cols] of Object.entries(columns)) {
@@ -389,6 +472,17 @@ export function openStore(dir) {
         if (k === 'status' && !LEAD_STATUSES.includes(v)) throw new Error('unknown status');
         q(`UPDATE leads SET ${k} = ?, updated = ? WHERE id = ?`).run(String(v).slice(0, 2000), new Date().toISOString(), id);
       }
+      // The first time a lead is marked Results sent, remember when.
+      if (fields.status === 'Results sent') q('UPDATE leads SET results_sent = COALESCE(results_sent, ?) WHERE id = ?').run(new Date().toISOString(), id);
+    },
+    // The free check's findings, as imported from the tracker. Replaces what was saved before.
+    setLeadFindings(id, { scanId = '', findings = [] }) {
+      if (!this.lead(id)) throw new Error('no such lead');
+      q('UPDATE leads SET scan_id = ?, findings = ?, updated = ? WHERE id = ?').run(String(scanId).slice(0, 40), JSON.stringify(findings), new Date().toISOString(), id);
+    },
+    leadFindings(id) {
+      const l = this.lead(id);
+      try { return l && l.findings ? JSON.parse(l.findings) : []; } catch (e) { return []; }
     },
     // The shop sent its test order number: the withdrawal check (UT-02) is due as an addendum within 24 hours.
     setTestOrder(id, number, at = null) {
