@@ -67,7 +67,8 @@ function leadsTable(leads) {
   return `<div class="wrap"><table><tr><th>Received</th><th>Type</th><th>Website</th><th>Email</th><th>Extras</th><th>Due (Stockholm)</th><th>Results</th><th>Status</th></tr>${leads.map((l) => {
     const dl = leadDeadline(l);
     const late = dl && Date.parse(dl.at) < Date.now();
-    const sc = l.findings ? scoreFindings(JSON.parse(l.findings)) : null;
+    let sc = null;
+    try { sc = l.findings ? scoreFindings(JSON.parse(l.findings)) : null; } catch (e) { /* unreadable findings: no score shown */ }
     const results = sc ? `${h(sc.overall ?? '–')}/100<div class="muted">${['High', 'Medium', 'Low'].map((k) => `${sc.counts[k]} ${k.toLowerCase()}`).join(', ')}</div>` : '';
     return `<tr><td><a href="/leads/${encodeURIComponent(l.id)}">${h(when(l.received))}</a></td><td>${l.kind === 'contact' ? 'Contact' + (l.topic ? ': ' + h(l.topic) : '') : l.prospect_id ? 'Free check (outreach)' : 'Free check'}</td>
 <td>${h(l.website)}</td><td>${h(l.email)}</td><td>${[l.checkout ? 'checkout' : '', l.test_order ? 'test order ' + l.test_order : l.testorder ? 'test order' : '', l.language].filter(Boolean).map(h).join(', ')}</td>
