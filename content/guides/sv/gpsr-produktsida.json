@@ -1,0 +1,77 @@
+{
+  "slug": "gpsr-produktsida",
+  "title": "GPSR på produktsidan: uppgifterna ni ska visa",
+  "short": "GPSR på produktsidan",
+  "description": "Sedan 13 december 2024 ska produktsidan visa tillverkare, adress, bild, produktbeteckning och varningar. Krav, undantag och checklista.",
+  "rules": ["UT-19"],
+  "published": "2026-12-14",
+  "updated": "2026-12-14",
+  "lead": "Säljer ni produkter till konsumenter på nätet ska erbjudandet visa vem som är tillverkare och hur den nås. Det ska också visa vilken produkt det är och vilka varningar som gäller. Kravet finns i EU:s produktsäkerhetsförordning (GPSR) och gäller sedan 13 december 2024.",
+  "sections": [
+    {
+      "heading": "Det här ska synas i erbjudandet",
+      "body": [
+        "Kravet står i artikel 19 i förordning (EU) 2023/988. Förordningen gäller direkt i Sverige, utan någon svensk lag emellan. Erbjudandet ska tydligt och synligt ange åtminstone följande:"
+      ],
+      "list": [
+        "Tillverkarens namn, registrerade firmanamn eller registrerade varumärke.",
+        "Tillverkarens postadress och elektroniska adress, till exempel en e-postadress.",
+        "Är tillverkaren inte etablerad i EU: namn, postadress och elektronisk adress till den som är ansvarig person i EU.",
+        "Uppgifter som identifierar produkten: en bild, typ och eventuell annan produktbeteckning.",
+        "Varnings- och säkerhetsinformation som ska finnas på produkten, förpackningen eller i ett medföljande dokument."
+      ]
+    },
+    {
+      "heading": "På vilket språk",
+      "body": [
+        "Varningarna och säkerhetsinformationen ska vara på ett språk som konsumenterna lätt förstår. Språket bestäms av det land där produkten säljs. Säljer ni till svenska konsumenter är svenska det säkra valet."
+      ]
+    },
+    {
+      "heading": "Vem kravet gäller",
+      "body": [
+        "Kravet gäller alla som säljer produkter online: tillverkare, importörer och återförsäljare. Det gäller också er som säljer andras märken i en egen webbutik.",
+        "Säljer ni via en marknadsplats ska plattformen låta er fylla i uppgifterna, och de ska visas i produktannonsen. Det är ändå ni som säljare som ska se till att de finns.",
+        "Begagnade, reparerade och renoverade produkter omfattas också. Undantaget är produkter som ska repareras eller renoveras innan de används, om de är tydligt märkta så."
+      ]
+    },
+    {
+      "heading": "Vad som inte krävs",
+      "list": [
+        "Vissa produkter omfattas inte, bland annat läkemedel, livsmedel, foder, levande växter och djur samt antikviteter.",
+        "Har produkten inga varningar eller ingen säkerhetsinformation behöver ni inte hitta på någon.",
+        "Det som ska synas är varnings- och säkerhetsinformationen. Resten av bruksanvisningen behöver inte ligga i erbjudandet."
+      ]
+    },
+    {
+      "heading": "Var ni hittar uppgifterna",
+      "body": [
+        "Tillverkaren ska ange namn och adress och se till att produkten har ett typ-, parti- eller serienummer och säkerhetsinformation. Uppgifterna finns därför oftast på produkten, förpackningen eller i bruksanvisningen.",
+        "Saknas de, be leverantören om dem. Lägg dem som fasta fält i produktdatan, så att varje ny produkt får dem från början."
+      ]
+    },
+    {
+      "heading": "Checklista",
+      "list": [
+        "Varje produktsida visar tillverkarens namn eller varumärke.",
+        "Tillverkarens postadress och e-postadress står med.",
+        "För produkter från tillverkare utanför EU står den ansvariga personen i EU med, med namn och adresser.",
+        "Produkten har en bild och en typbeteckning, ett artikelnummer eller annan produktbeteckning.",
+        "Varningar och säkerhetsinformation från förpackningen eller bruksanvisningen finns på sidan, på svenska.",
+        "Uppgifterna finns också på begagnade och renoverade produkter.",
+        "Uppgifterna är fasta fält i produktdatan, inte något som skrivs in för hand ibland."
+      ]
+    },
+    {
+      "heading": "Kolla er egen sajt",
+      "body": [
+        "Den gratis kollen öppnar några av era produktsidor och letar efter tillverkarens namn och adress, produktbeteckningen och varningarna."
+      ]
+    }
+  ],
+  "sources": [
+    { "title": "Förordning (EU) 2023/988 om allmän produktsäkerhet (GPSR), artiklarna 2, 9, 19 och 52", "url": "https://eur-lex.europa.eu/legal-content/SV/TXT/HTML/?uri=CELEX:32023R0988" },
+    { "title": "EU-kommissionens riktlinjer för företag om allmän produktsäkerhet (C/2025/6233)", "url": "https://eur-lex.europa.eu/eli/C/2025/6233/oj" },
+    { "title": "Konsumentverket: Legislation and regulation on product safety", "url": "https://www.konsumentverket.se/en/articles/the-product-safety-act-for-companies/" }
+  ]
+}
