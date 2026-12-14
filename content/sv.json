@@ -1,7 +1,8 @@
 {
   "meta": {
     "title": "{name} – Följer er butik konsumentreglerna? Gratis koll",
-    "description": "Ange ert domännamn så kontrollerar vi ångerknappen, kassan och cookiebannern mot konsumentreglerna. Gratis resultat i mejlen inom 24 timmar."
+    "description": "Ange ert domännamn så kontrollerar vi ångerknappen, kassan och cookiebannern mot konsumentreglerna. Gratis resultat i mejlen inom 24 timmar.",
+    "ogImageAlt": "{name}: Följer er butik konsumentreglerna? Gratis koll av ångerknappen, kassan och cookiebannern."
   },
   "ui": {
     "skip": "Hoppa till innehållet",
