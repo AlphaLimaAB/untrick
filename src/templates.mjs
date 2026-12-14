@@ -129,7 +129,11 @@ const links = (site, paths) => ({
   contactHref: `${paths.contact}?topic=enterprise`
 });
 
-export function homePage({ site, t, lang, paths, alt }) {
+// Links to every guide on the start screen, so search engines and visitors find them from the home page.
+const homeGuides = (t, paths, guides = []) => (guides.length ? `
+    <nav class="home-guides" aria-label="${esc(t.guides.title)}">${esc(t.guides.homeLabel)} ${guides.map((g) => `<a href="${paths.guides}${esc(g.slug)}/">${esc(g.short || g.title)}</a>`).join(' · ')}</nav>` : '');
+
+export function homePage({ site, t, lang, paths, alt, guides = [] }) {
   const s = t.start;
   const f = t.flow;
   const { bookHref, reviewHref, contactHref } = links(site, paths);
@@ -152,7 +156,7 @@ export function homePage({ site, t, lang, paths, alt }) {
       <button class="btn" type="submit">${esc(s.submit)}</button>
     </div>
     <p class="note">${esc(s.note)}</p>
-    <p class="areas">${esc(s.areas)}</p>
+    <p class="areas">${esc(s.areas)}</p>${homeGuides(t, paths, guides)}
   </section>
 
   <section class="step panel" data-step="2" aria-labelledby="t-email">${progress(t, 2)}
@@ -367,9 +371,17 @@ export function guidesIndexPage({ site, t, lang, paths, alt, guides }) {
   return layout({ site, t, lang, paths, alt, page: 'guides', single: true, title: `${g.title} – ${site.name}`, description: g.description, body });
 }
 
-export function guidePage({ site, t, lang, paths, alt, guide }) {
+export function guidePage({ site, t, lang, paths, alt, guide, guides = [] }) {
   const g = t.guides;
   const url = `${paths.guides}${guide.slug}/`;
+  const others = guides.filter((x) => x.slug !== guide.slug);
+  const more = others.length ? `
+  <nav class="page more-guides" aria-labelledby="t-more">
+    <h2 id="t-more">${esc(g.more)}</h2>
+    <ul class="guide-list">${others.map((x) => `
+      <li><a href="${paths.guides}${esc(x.slug)}/">${esc(x.title)}</a><p class="muted">${esc(x.description)}</p></li>`).join('')}
+    </ul>
+  </nav>` : '';
   const sections = guide.sections.map((s) => `
   <h2>${esc(s.heading)}</h2>${(s.body || []).map((b) => `
   <p>${esc(b)}</p>`).join('')}${s.list ? `
@@ -383,7 +395,7 @@ export function guidePage({ site, t, lang, paths, alt, guide }) {
   <h2>${esc(g.sources)}</h2>
   <ul>${guide.sources.map((x) => `<li><a href="${esc(x.url)}" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul>
   <p class="muted">${esc(g.rules)}: ${esc(guide.rules.join(', '))} · ${esc(g.updated)} ${esc(guide.updated)}. ${esc(g.disclaimer)}</p>
-</article>`;
+</article>${more}`;
   const head = site.baseUrl ? ld({
     '@context': 'https://schema.org', '@type': 'Article', headline: guide.title, description: guide.description, inLanguage: lang,
     datePublished: guide.published, dateModified: guide.updated, mainEntityOfPage: site.baseUrl + url,

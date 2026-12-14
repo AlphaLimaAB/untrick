@@ -1,6 +1,7 @@
 {
   "slug": "angerknappen",
   "title": "Ångerknappen: så ska den fungera",
+  "short": "Ångerknappen",
   "description": "Sedan 19 juni 2026 ska e-handlare ha en ångerfunktion på sajten. Här är kraven, vad som inte krävs och en checklista.",
   "rules": ["UT-01", "UT-02"],
   "published": "2026-11-29",

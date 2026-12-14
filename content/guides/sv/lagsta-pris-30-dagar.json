@@ -1,6 +1,7 @@
 {
   "slug": "lagsta-pris-30-dagar",
   "title": "Lägsta pris 30 dagar: så räknar ni rabatten",
+  "short": "Lägsta pris 30 dagar",
   "description": "Sänker ni ett pris ska ni visa lägsta priset från de senaste 30 dagarna och räkna rabatten från det. Exempel, undantag och checklista.",
   "rules": ["UT-03"],
   "published": "2026-11-30",
