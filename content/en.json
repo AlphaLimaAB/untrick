@@ -345,6 +345,7 @@
   },
   "faq": {
     "title": "FAQ",
+    "description": "Answers about {name}'s free check: legal advice, who gets the results, the test order, what we do in the checkout and what happens to your email.",
     "items": [
       {
         "q": "Is this legal advice?",

@@ -267,7 +267,12 @@ export function faqPage({ site, t, lang, paths, alt }) {
   <h1>${esc(t.faq.title)}</h1>${items}
   ${cta(t, paths)}
 </div>`;
-  return layout({ site, t, lang, paths, alt, page: 'faq', title: `${t.faq.title} – ${site.name}`, description: t.faq.title, body });
+  // FAQPage data repeats the visible questions and answers word for word, for search engines and AI answers.
+  const head = site.baseUrl ? ld({
+    '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: lang, url: site.baseUrl + paths.faq,
+    mainEntity: t.faq.items.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } }))
+  }) : '';
+  return layout({ site, t, lang, paths, alt, head, page: 'faq', title: `${t.faq.title} – ${site.name}`, description: t.faq.description, body });
 }
 
 export function contactPage({ site, t, lang, paths, alt }) {

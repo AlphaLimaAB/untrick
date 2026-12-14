@@ -345,6 +345,7 @@
   },
   "faq": {
     "title": "Vanliga frågor",
+    "description": "Svar om {name}s gratis koll: juridisk rådgivning, vem som får resultatet, testordern, vad vi gör i kassan och vad som händer med er e-post.",
     "items": [
       {
         "q": "Är det här juridisk rådgivning?",
