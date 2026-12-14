@@ -30,6 +30,18 @@ function layout({ site, t, lang, title, description, body, paths, alt, page, hea
   const alternates = site.baseUrl && !single
     ? `<link rel="alternate" hreflang="${lang}" href="${esc(site.baseUrl + paths[page])}">\n<link rel="alternate" hreflang="${alt.lang}" href="${esc(site.baseUrl + alt.paths[page])}">`
     : '';
+  // Open Graph: title, text and picture when a page is shared on LinkedIn, Slack, Facebook and similar.
+  const openGraph = site.baseUrl ? `<meta property="og:type" content="${page === 'guide' ? 'article' : 'website'}">
+<meta property="og:site_name" content="${esc(site.name)}">
+<meta property="og:locale" content="${lang === 'sv' ? 'sv_SE' : 'en_GB'}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${esc(site.baseUrl + paths[page])}">
+<meta property="og:image" content="${esc(`${site.baseUrl}/assets/og-${lang}.png`)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(t.meta.ogImageAlt)}">
+<meta name="twitter:card" content="summary_large_image">` : '';
   const contact = `<a href="${paths.contact}">${esc(t.menu.contact)}</a>`;
   return `<!DOCTYPE html>
 <html lang="${lang}">
@@ -40,6 +52,7 @@ function layout({ site, t, lang, title, description, body, paths, alt, page, hea
 <meta name="description" content="${esc(description)}">
 ${canonical}
 ${alternates}
+${openGraph}
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/archivo-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/styles.css">

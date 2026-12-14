@@ -1,7 +1,8 @@
 {
   "meta": {
     "title": "{name} – Does your shop follow consumer law? Free check",
-    "description": "Enter your domain and we check the withdrawal button, checkout and cookie banner against consumer law. Free results by email within 24 hours."
+    "description": "Enter your domain and we check the withdrawal button, checkout and cookie banner against consumer law. Free results by email within 24 hours.",
+    "ogImageAlt": "{name}: Does your shop follow consumer law? Free check of the withdrawal button, checkout and cookie banner."
   },
   "ui": {
     "skip": "Skip to content",
