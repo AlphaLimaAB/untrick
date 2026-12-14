@@ -62,6 +62,8 @@ main > *, .done > * { min-width: 0; }
 .search input:focus-visible { outline: none; }
 .note { margin: 0; font-size: 15px; color: var(--muted); }
 .areas { margin: -16px 0 0; max-width: 640px; font-size: 14px; color: var(--muted); }
+.home-guides { margin: -20px 0 0; max-width: 640px; font-size: 14px; color: var(--muted); }
+.home-guides a { color: var(--muted); }
 .risk { max-width: 640px; margin: 12px 0 0; padding: 12px 16px; background: #fff3b0; border-radius: 8px; font-weight: 600; }
 .quick { border: 2px solid var(--ink); border-radius: 18px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
 .quick h3 { margin: 0; font-size: 20px; }
@@ -202,3 +204,7 @@ main > *, .done > * { min-width: 0; }
 .lead-strong { font-size: 20px; line-height: 1.5; }
 .guide ul { padding-left: 22px; }
 .guide li { margin: 6px 0; }
+.guide { padding-bottom: 32px; }
+.more-guides { padding-top: 0; border-top: 1px solid var(--line); }
+.more-guides h2 { margin-top: 32px; }
+.more-guides .guide-list li { margin: 0; }

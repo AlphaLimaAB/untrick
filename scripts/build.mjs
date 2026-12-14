@@ -68,21 +68,24 @@ const allPaths = Object.fromEntries(site.languages.map((lang) => [lang, pathsFor
 const templates = { home: homePage, how: howPage, pricing: pricingPage, faq: faqPage, contact: contactPage, privacy: privacyPage, terms: termsPage, accessibility: accessibilityPage };
 
 const pages = [];
+const lastmod = {}; // path -> YYYY-MM-DD, for pages whose content carries a date (the guides)
 for (const lang of site.languages) {
   const altLang = site.languages.find((l) => l !== lang);
   const args = { site, t: texts[lang], lang, paths: allPaths[lang], alt: { lang: altLang, paths: allPaths[altLang] } };
+  const guides = allPaths[lang].guides ? guidesFor(lang) : [];
   for (const [page, render] of Object.entries(templates)) {
-    write(allPaths[lang][page], render(args));
+    write(allPaths[lang][page], render({ ...args, guides }));
     pages.push(allPaths[lang][page]);
   }
-  const guides = allPaths[lang].guides ? guidesFor(lang) : [];
   if (guides.length) {
     write(allPaths[lang].guides, guidesIndexPage({ ...args, guides }));
     pages.push(allPaths[lang].guides);
+    lastmod[allPaths[lang].guides] = guides.map((g) => g.updated).sort().at(-1);
     for (const guide of guides) {
       const p = `${allPaths[lang].guides}${guide.slug}/`;
-      write(p, guidePage({ ...args, guide }));
+      write(p, guidePage({ ...args, guide, guides }));
       pages.push(p);
+      lastmod[p] = guide.updated;
     }
   }
 }
@@ -106,7 +109,7 @@ for (const lang of site.languages) {
 
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n${site.baseUrl ? `Sitemap: ${site.baseUrl}/sitemap.xml\n` : ''}`);
 if (site.baseUrl) {
-  const urls = pages.map((p) => `  <url><loc>${site.baseUrl}${p}</loc></url>`).join('\n');
+  const urls = pages.map((p) => `  <url><loc>${site.baseUrl}${p}</loc>${lastmod[p] ? `<lastmod>${lastmod[p]}</lastmod>` : ''}</url>`).join('\n');
   writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 }
 
