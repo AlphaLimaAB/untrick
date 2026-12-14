@@ -389,5 +389,5 @@ export function guidePage({ site, t, lang, paths, alt, guide }) {
     datePublished: guide.published, dateModified: guide.updated, mainEntityOfPage: site.baseUrl + url,
     author: { '@type': 'Organization', name: site.name, url: site.baseUrl }, publisher: { '@type': 'Organization', name: site.company.name }
   }) : '';
-  return layout({ site, t, lang, paths: { ...paths, guide: url }, alt, page: 'guide', single: true, head, title: `${guide.title} – ${site.name}`, description: guide.description, body });
+  return layout({ site, t, lang, paths: { ...paths, guide: url }, alt, page: 'guide', single: true, head, title: `${guide.seoTitle || guide.title} – ${site.name}`, description: guide.description, body });
 }

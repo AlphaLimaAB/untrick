@@ -7,6 +7,7 @@ file into `/guider/<slug>/` and lists it on `/guider/`, in the sitemap and in `l
 {
   "slug": "url-name-without-aao",
   "title": "Short title that matches what shop owners search for",
+  "seoTitle": "Optional. Shorter title for the browser tab and Google, when title is over about 50 characters",
   "description": "One or two sentences for Google (under 160 characters).",
   "rules": ["UT-01"],
   "published": "YYYY-MM-DD",
