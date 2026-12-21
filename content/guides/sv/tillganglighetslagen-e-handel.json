@@ -1,0 +1,105 @@
+{
+  "slug": "tillganglighetslagen-e-handel",
+  "seoTitle": "Tillgänglighetslagen för e-handel",
+  "title": "Tillgänglighetslagen för e-handel: det här ska webbutiken klara",
+  "short": "Tillgänglighetslagen",
+  "description": "Sedan 28 juni 2025 ska webbutiker gå att använda för alla. Vem som omfattas, kraven, tillgänglighetsinformationen och en checklista.",
+  "rules": ["UT-12", "UT-13"],
+  "published": "2026-12-21",
+  "updated": "2026-12-21",
+  "lead": "Sedan 28 juni 2025 ska webbutiker och appar som säljer till konsumenter gå att använda för personer med funktionsnedsättning. Kravet finns i lagen (2023:254) om vissa produkters och tjänsters tillgänglighet och gäller alla utom mikroföretag.",
+  "sections": [
+    {
+      "heading": "Vem lagen gäller",
+      "body": [
+        "Lagen gäller e-handelstjänster som är avsedda för konsumenter. Det är webbplatser och appar där en konsument ingår ett avtal på distans, till exempel en webbutik.",
+        "Mikroföretag undantas. Ett mikroföretag har färre än tio anställda och en årsomsättning eller balansomslutning på högst 2 miljoner euro.",
+        "Har ni tio anställda eller fler omfattas ni alltså, oavsett omsättning."
+      ]
+    },
+    {
+      "heading": "Vad webbutiken ska klara",
+      "body": [
+        "Webbplatsen och appen ska vara möjliga att uppfatta, hantera och förstå, och de ska vara robusta. Information om hur tjänsten fungerar ska finnas i textformat som kan omvandlas till andra format.",
+        "För e-handel gäller dessutom följande enligt PTS föreskrifter:"
+      ],
+      "list": [
+        "Information om produkternas tillgänglighet ska visas, när tillverkaren eller en annan ansvarig aktör har tagit fram den.",
+        "Inloggning, identifiering, säkerhetsfunktioner och betalning ska gå att använda för alla, även när de ingår i tjänsten.",
+        "Betalsätt och elektroniska signaturer som ni erbjuder ska gå att uppfatta, hantera och förstå."
+      ]
+    },
+    {
+      "heading": "Vilken standard ni ska följa",
+      "body": [
+        "Lagen pekar inte ut någon viss standard. Den säger vad som ska uppnås, inte hur.",
+        "Följer ni en harmoniserad standard förutsätts tjänsten uppfylla kraven, i den mån standarden täcker dem. PTS kallar standarden EN 301 549 den etablerade referenspunkten. Den nuvarande versionen hänvisar till WCAG 2.1 nivå AA, och det är mot den PTS mäter webbplatser."
+      ]
+    },
+    {
+      "heading": "Tillgänglighetsinformationen",
+      "body": [
+        "Ni ska ta fram information om hur tjänsten uppfyller kraven. Den ska finnas i era allmänna villkor eller i ett motsvarande dokument.",
+        "Informationen ska vara tillgänglig för alla, i skriftlig och muntlig form och på ett sätt som fungerar för personer med funktionsnedsättning. Ni ska spara den så länge tjänsten finns. Den ska innehålla:"
+      ],
+      "list": [
+        "Vilka tillgänglighetskrav som gäller för tjänsten.",
+        "En allmän beskrivning av tjänsten i tillgängliga format.",
+        "De beskrivningar som behövs för att förstå hur tjänsten fungerar.",
+        "En beskrivning av hur tjänsten uppfyller kraven."
+      ]
+    },
+    {
+      "heading": "Om ni inte kan uppfylla ett krav",
+      "body": [
+        "Ett krav gäller inte om det skulle ändra tjänstens grundläggande karaktär eller vara en oproportionerligt stor börda. Har ni fått externa medel för att göra tjänsten mer tillgänglig kan undantaget falla bort.",
+        "Åberopar ni undantaget ska ni dokumentera och motivera er bedömning och underrätta tillsynsmyndigheten. Bedömningen ska göras om inom fem år, eller tidigare om tjänsten ändras.",
+        "Ni ska hela tiden se till att tjänsten uppfyller kraven. Hittar ni en brist ska ni rätta den och genast underrätta tillsynsmyndigheten om bristen och vad ni har gjort."
+      ]
+    },
+    {
+      "heading": "Tillsyn och sanktioner",
+      "body": [
+        "Post- och telestyrelsen (PTS) har tillsyn över e-handelstjänster till och med 31 december 2026. Från 1 januari 2027 tar Digitaliseringsmyndigheten över.",
+        "Myndigheten kan förelägga er att rätta brister, med vite. Den kan också ta ut en sanktionsavgift på mellan 10 000 och 10 000 000 kronor.",
+        "I PTS mätning från 2026 hade livsmedelssajter med e-handel drygt tre gånger fler brister per sida än sajter utan. PTS kopplar det till katalog, varukorg och betalning."
+      ]
+    },
+    {
+      "heading": "Vad som inte krävs",
+      "list": [
+        "Mikroföretag behöver inte uppfylla tillgänglighetskraven för sina tjänster.",
+        "Lagen gäller tjänster som är avsedda för konsumenter. En webbutik som bara säljer till företag omfattas därför inte.",
+        "Innehåll från tredje part som ni varken finansierar, utvecklar eller kontrollerar omfattas inte.",
+        "Förinspelad video och ljud samt kontorsdokument som publicerades före 28 juni 2025 omfattas inte. Det gäller också arkiverat innehåll som inte har uppdaterats sedan dess.",
+        "Lagen kräver ingen viss standard och ingen länk från startsidan. En tydlig länk i sidfoten gör ändå informationen lätt att hitta."
+      ]
+    },
+    {
+      "heading": "Checklista",
+      "list": [
+        "Ni har kontrollerat om ni är ett mikroföretag: färre än tio anställda och högst 2 miljoner euro i omsättning eller balansomslutning.",
+        "Startsidan, produktsidorna, varukorgen och kassan har testats mot WCAG 2.1 nivå AA.",
+        "Hela köpet går att genomföra med bara tangentbord och med skärmläsare.",
+        "Inloggning, identifiering och alla betalsätt i kassan går att använda för alla.",
+        "Har tillverkaren tagit fram tillgänglighetsinformation om en produkt visas den på produktsidan.",
+        "Tillgänglighetsinformationen finns i de allmänna villkoren eller ett motsvarande dokument och beskriver hur tjänsten uppfyller kraven.",
+        "Åberopar ni ett undantag finns en dokumenterad bedömning och tillsynsmyndigheten är underrättad.",
+        "Nya sidor och nya funktioner testas innan de publiceras."
+      ]
+    },
+    {
+      "heading": "Kolla er egen sajt",
+      "body": [
+        "Den gratis kollen kör ett automatiskt tillgänglighetstest av startsidan och letar efter en länk till er tillgänglighetsinformation. Ett automatiskt test hittar bara en del av felen, så testa också kassan själva."
+      ]
+    }
+  ],
+  "sources": [
+    { "title": "Lag (2023:254) om vissa produkters och tjänsters tillgänglighet, 2, 4, 5, 7–10, 24–25, 32–39 §§ och övergångsbestämmelserna", "url": "https://data.riksdagen.se/dokument/sfs-2023-254.html" },
+    { "title": "Förordning (2023:676) om vissa produkters och tjänsters tillgänglighet, 6, 10–11, 24 och 28 §§ samt bilaga 2", "url": "https://data.riksdagen.se/dokument/sfs-2023-676.html" },
+    { "title": "Prop. 2022/23:42 Genomförande av tillgänglighetsdirektivet", "url": "https://regeringen.se/rattsliga-dokument/proposition/2022/12/prop.-20222342" },
+    { "title": "PTS föreskrifter om vissa tjänsters tillgänglighet (PTSFS 2024:6), 3–5 och 8 §§", "url": "https://pts.se/contentassets/bda1046669b64e9ea9a10ddc7f8f5891/pts-foreskrifter-om-vissa-tjansters-tillganglighet.pdf" },
+    { "title": "PTS: Så tillgängliga är svenska webbplatser – mätning mot europeisk standard (PTS-ER-2026:7)", "url": "https://www.pts.se/contentassets/c092a37ebe5a4a18af99ea151afb2fbc/tillgangligheten-for-svenska-webbplatser-uppdaterad-260828.pdf" }
+  ]
+}
